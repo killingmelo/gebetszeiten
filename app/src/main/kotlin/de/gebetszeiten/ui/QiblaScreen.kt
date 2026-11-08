@@ -126,8 +126,12 @@ internal fun QiblaScreen(inner: PaddingValues, settings: AppSettings) {
             ) {
                 rotate(animated) {
                     drawCompassRose(ring, north, northLetter, compassLabels, letterFace, northFace)
-                    rotate(bearing.toFloat(), pivot = center) {
-                        drawQiblaArrow(accent)
+                    // Vor der ersten Messung kein Pfeil: er stünde so, als zeige das Telefon nach Nord.
+                    // Ohne Sensor steht er auf der ruhenden Rose als Skizze der Richtung.
+                    if (heading == null || heading.measured) {
+                        rotate(bearing.toFloat(), pivot = center) {
+                            drawQiblaArrow(accent)
+                        }
                     }
                 }
             }
@@ -158,6 +162,15 @@ internal fun QiblaScreen(inner: PaddingValues, settings: AppSettings) {
                 color = t.stone,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            // Die Richtung kommt aus dem gewählten Ort, nicht aus GPS: zeigen, welcher es ist.
+            if (settings.city.isNotBlank()) {
+                Text(
+                    stringResource(R.string.qibla_place, settings.city),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = t.stone,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (!live) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -195,9 +208,19 @@ internal fun QiblaScreen(inner: PaddingValues, settings: AppSettings) {
                         textAlign = TextAlign.Center,
                     )
                 }
+                CompassAccuracy.TILTED -> {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.qibla_hold_flat),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = t.gold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 // Vor der ersten Messung nichts: sonst blitzte „ungenau“ oder
-                // „genau“ auf, bevor der Sensor etwas gesagt hat.
-                CompassAccuracy.WAITING, null -> Unit
+                // „genau“ auf, bevor der Sensor etwas gesagt hat. Bei mittlerer
+                // Genauigkeit ebenfalls nichts, damit die Anzeige nicht springt.
+                CompassAccuracy.WAITING, CompassAccuracy.UNSURE, null -> Unit
             }
             Spacer(Modifier.height(12.dp))
             Text(

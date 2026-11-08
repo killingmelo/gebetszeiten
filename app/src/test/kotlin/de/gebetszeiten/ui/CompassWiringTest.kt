@@ -34,6 +34,13 @@ class CompassWiringTest {
         assertTrue(compass.contains("DeviceHeading("))
     }
 
+    @Test fun genauigkeitKommtVomMagnetometer() {
+        // Der Rotationssensor meldet auf Qualcomm-Geräten fast immer „hoch“.
+        assertTrue(compass.contains("Sensor.TYPE_MAGNETIC_FIELD"))
+        assertTrue(compass.contains("registerListener(magneticListener"))
+        assertTrue(compass.contains("unregisterListener(magneticListener)"))
+    }
+
     @Test fun qiblaScreenNutztOrtUndWarnt() {
         assertTrue(screen.contains("rememberDeviceAzimuth(settings.latitude, settings.longitude)"))
         assertTrue(screen.contains("qibla_compass_inaccurate"))
@@ -42,6 +49,8 @@ class CompassWiringTest {
         assertTrue(screen.contains("compassAccuracy(heading)"))
         assertTrue(compass.contains("measured = azimuth != null"))
         assertTrue(screen.contains("qibla_compass_interference"))
+        assertTrue(screen.contains("qibla_hold_flat"))
+        assertTrue(screen.contains("qibla_place"))
         assertFalse(screen.contains("rememberDeviceAzimuth()"))
     }
 
