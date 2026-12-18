@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * Eine Zeile je Favorit: sie beantwortet „kann ich mich darauf verlassen?",
@@ -166,5 +167,50 @@ class FavoriteStatusLineTest {
             verification(VerificationNote.VERIFIED),
         )
         assertEquals("Nürnberg · bis 04.07.2027 · bestätigt", line(status))
+    }
+    // Heute frueh, 09:00 in Istanbul: ein frischer Abruf.
+    private val freshAttempt = ZonedDateTime.of(2026, 9, 10, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+    @Test fun `frisch geladen, aber nur ein Monat da, nennt das Datum statt eines Countdowns`() {
+        // Diyanet gibt je Ort etwa 31 Tage heraus. Direkt nach einem
+        // gelungenen Abruf ist das kein Mangel der App, und „nur noch 30
+        // Tage" laese sich wie einer.
+        val status = OfficialStatus(9807, today.plusDays(30), freshAttempt, null, verification(VerificationNote.VERIFIED))
+        assertEquals("Helsinki · bis 10.10.2026 · mehr liefert Diyanet noch nicht · bestätigt", line(status, "Helsinki"))
+    }
+
+    @Test fun `ein alter Abruf mit knapper Abdeckung bleibt ein Countdown`() {
+        // Der letzte gelungene Abruf liegt Wochen zurueck: dann ist nicht die
+        // Quelle die Grenze, sondern dass nicht nachgeladen wurde.
+        val status = OfficialStatus(9807, today.plusDays(30), attempt, null, null)
+        assertEquals("Nürnberg · nur noch 30 Tage", line(status))
+    }
+
+    @Test fun `frisch, aber deutlich weniger als ein Monat, bleibt ein Countdown`() {
+        val status = OfficialStatus(9807, today.plusDays(10), freshAttempt, null, null)
+        assertEquals("Nürnberg · nur noch 10 Tage", line(status))
+    }
+
+    @Test fun `knapp und der letzte Versuch scheiterte, nennt den Grund`() {
+        val status = OfficialStatus(9807, today.plusDays(12), attempt, "Kein Netz", null)
+        assertEquals("Nürnberg · nur noch 12 Tage · Kein Netz (06.08., 10:06)", line(status))
+    }
+
+    @Test fun `Statusblock erklaert die Grenze der Quelle`() {
+        val status = OfficialStatus(9807, today.plusDays(30), freshAttempt, null, null)
+        val text = officialStatusText(
+            status,
+            TimesSourceBadge.Official("Helsinki", 0),
+            canFetch = true,
+            zone = zone,
+            today = today,
+        )
+        assertEquals(
+            true,
+            text.contains("Diyanet gibt zurzeit nur etwa einen Monat im Voraus heraus. Die App lädt von selbst nach."),
+        )
+        // Ohne Abrufmechanismus waere „lädt von selbst nach" falsch.
+        val offline = officialStatusText(status, TimesSourceBadge.Official("Helsinki", 0), canFetch = false, zone = zone, today = today)
+        assertEquals(false, offline.contains("Diyanet gibt zurzeit"))
     }
 }

@@ -87,6 +87,9 @@ fun officialStatusText(
     // Abdeckung der gebuendelten Tabelle bzw. der Berechnung gelesen werden.
     if (source is TimesSourceBadge.Official) {
         status.coveredUntil?.let { lines += "Abgedeckt bis: ${DATE.format(it)}" }
+        if (canFetch && isSourceLimit(status, today, zone)) {
+            lines += "Diyanet gibt zurzeit nur etwa einen Monat im Voraus heraus. Die App lädt von selbst nach."
+        }
         // Die Pruefnotiz haengt an DERSELBEN Bedingung wie "Abgedeckt bis"
         // und aus demselben Grund: sie beschreibt den Abruf, der den
         // Online-Cache gefuellt hat. Traegt gerade die gebuendelte Tabelle
@@ -248,7 +251,18 @@ fun favoriteStatusLine(
         // Dieselbe Bedingung wie in [needsRefresh]: duenn, sobald die
         // Abdeckung VOR `today + MIN_FUTURE_DAYS` endet. Genau auf der
         // Schwelle also noch nicht.
-        coveredUntil.isBefore(today.plusDays(MIN_FUTURE_DAYS)) -> remainingText(today, coveredUntil)
+        coveredUntil.isBefore(today.plusDays(MIN_FUTURE_DAYS)) -> when {
+            // Frisch geladen und trotzdem knapp: das ist die Grenze der
+            // Quelle, nicht ein ausbleibender Abruf. Ein Countdown („nur
+            // noch 30 Tage") laese sich wie ein Fehler, obwohl die App
+            // gerade alles hat, was Diyanet herausgibt.
+            isSourceLimit(status, today, zone) -> "bis ${DATE.format(coveredUntil)} · $SOURCE_LIMIT_SHORT"
+            // Knapp UND der letzte Versuch scheiterte: der Grund gehoert
+            // dazu, sonst bleibt offen, warum nicht nachgeladen wurde.
+            status.lastError != null ->
+                "${remainingText(today, coveredUntil)} · ${attemptText(status, zone)}"
+            else -> remainingText(today, coveredUntil)
+        }
         else -> "bis ${DATE.format(coveredUntil)}"
     }
     // Das Kurzwort nur, wo es sich auf Zeiten beziehen kann, die es
@@ -263,6 +277,34 @@ fun favoriteStatusLine(
         verificationWord(status.verification)
     }
     return listOfNotNull(name, coverage, note).joinToString(" · ")
+}
+
+private const val SOURCE_LIMIT_SHORT = "mehr liefert Diyanet noch nicht"
+
+/** Mindestabdeckung, ab der eine knappe Abdeckung nach einem frischen,
+ *  gelungenen Abruf als Grenze der Quelle gilt. Diyanet gibt je Ort etwa
+ *  einen Monat im Voraus heraus (tab-1, 31 Tage); darunter stimmt etwas
+ *  anderes nicht. */
+private const val SOURCE_LIMIT_MIN_DAYS = 25L
+
+/** Wie alt der letzte gelungene Abruf hoechstens sein darf. Die App fragt
+ *  bei knapper Abdeckung alle 12 Stunden erneut; zwei Tage lassen Platz fuer
+ *  ein Telefon, das eine Nacht aus war. */
+private const val SOURCE_LIMIT_MAX_AGE_DAYS = 2L
+
+/**
+ * `true`, wenn die Abdeckung knapp ist, weil die Quelle nicht mehr hergibt:
+ * der letzte Abruf gelang, ist frisch, und reicht trotzdem nur rund einen
+ * Monat. Dann ist ein Countdown irrefuehrend, und die Zeile nennt das Datum.
+ */
+internal fun isSourceLimit(status: OfficialStatus, today: LocalDate, zone: ZoneId): Boolean {
+    val coveredUntil = status.coveredUntil ?: return false
+    val attempt = status.lastAttemptEpochMs ?: return false
+    if (status.lastError != null) return false
+    if (!coveredUntil.isBefore(today.plusDays(MIN_FUTURE_DAYS))) return false
+    if (coveredUntil.isBefore(today.plusDays(SOURCE_LIMIT_MIN_DAYS))) return false
+    val attemptDay = Instant.ofEpochMilli(attempt).atZone(zone).toLocalDate()
+    return !attemptDay.isBefore(today.minusDays(SOURCE_LIMIT_MAX_AGE_DAYS))
 }
 
 /** Was der letzte Abrufversuch an einem Ort OHNE Zeiten ergeben hat. Ein
