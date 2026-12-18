@@ -42,11 +42,18 @@ object PlaceZone {
     /** Für Tests austauschbar; auf dem Gerät fragt es ICU nach den Zeitzonen des Lands. */
     internal var zonesOfCountry: (String) -> List<String> = { cc ->
         runCatching {
-            android.icu.util.TimeZone.getAvailableIDs(
-                android.icu.util.TimeZone.SystemTimeZoneType.CANONICAL_LOCATION,
-                cc,
-                null,
-            ).toList()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                android.icu.util.TimeZone.getAvailableIDs(
+                    android.icu.util.TimeZone.SystemTimeZoneType.CANONICAL_LOCATION,
+                    cc,
+                    null,
+                ).toList()
+            } else {
+                // Android 8: die Abfrage nach Art gibt es erst ab 9. Diese liefert
+                // auch Alias-Namen (Europe/Busingen neben Berlin); [pick] fasst
+                // gleich gehende Zonen ohnehin zusammen.
+                android.icu.util.TimeZone.getAvailableIDs(cc).toList()
+            }
         }.getOrDefault(emptyList())
     }
 
