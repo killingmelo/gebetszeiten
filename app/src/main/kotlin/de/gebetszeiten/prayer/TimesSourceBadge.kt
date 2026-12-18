@@ -52,3 +52,26 @@ fun timesSourceBadge(
     calculationFillsGaps -> TimesSourceBadge.Calculated
     else -> TimesSourceBadge.None
 }
+
+/** Ein Diyanet-Ort, den die Ortssuche statt eines Treffers ohne amtliche
+ *  Zeiten ausdrücklich anbietet (Loviisa → Porvoo). */
+data class OfficialAlternative(val place: DiyanetPlace, val distanceKm: Int)
+
+/**
+ * Ersatzort für einen Suchtreffer, oder null. Nur wenn der Treffer selbst
+ * keine amtlichen Zeiten hat ([TimesSourceBadge.None] oder
+ * [TimesSourceBadge.Calculated]) und ein Diyanet-Ort innerhalb von
+ * `DiyanetPlaces.SUGGEST_MAX_KM` liegt. Die 25-km-Schwelle für die stille
+ * Übernahme bleibt unberührt: der Ersatzort wird nie heimlich verwendet,
+ * der Nutzer wählt ihn, und danach heißt der Ort auch so.
+ */
+fun officialAlternative(
+    badge: TimesSourceBadge,
+    candidate: DiyanetPlace?,
+    distanceKm: Double?,
+): OfficialAlternative? {
+    if (badge !is TimesSourceBadge.None && badge !is TimesSourceBadge.Calculated) return null
+    if (candidate == null || distanceKm == null) return null
+    if (distanceKm > de.gebetszeiten.core.prayertimes.officialtimes.DiyanetPlaces.SUGGEST_MAX_KM) return null
+    return OfficialAlternative(candidate, distanceKm.roundToInt())
+}

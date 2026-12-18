@@ -25,9 +25,14 @@ object DiyanetPlaceIndex {
         places(context)
     }
 
-    suspend fun nearest(context: Context, lat: Double, lng: Double): DiyanetPlace? {
+    suspend fun nearest(
+        context: Context,
+        lat: Double,
+        lng: Double,
+        maxKm: Double = 25.0,
+    ): DiyanetPlace? {
         val all = places(context)
-        return withContext(Dispatchers.Default) { DiyanetPlaces.nearest(all, lat, lng) }
+        return withContext(Dispatchers.Default) { DiyanetPlaces.nearest(all, lat, lng, maxKm) }
     }
 
     fun distanceKm(place: DiyanetPlace, lat: Double, lng: Double): Double =

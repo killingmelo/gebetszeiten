@@ -48,6 +48,12 @@ fun parseDiyanetPlaces(lines: Sequence<String>): List<DiyanetPlace> =
 
 object DiyanetPlaces {
 
+    /** Weiteste Entfernung, bis zu der die Ortssuche einen Diyanet-Ort als
+     *  Ersatz ANBIETET (Loviisa → Porvoo, 31 km). Anders als die 25 km von
+     *  [nearest] wird hier nichts still übernommen: der Nutzer wählt den
+     *  Ersatzort ausdrücklich, und sein Name steht dann überall. */
+    const val SUGGEST_MAX_KM = 60.0
+
     /** Nächstgelegener Diyanet-Standort, oder null jenseits von [maxKm].
      *  Die Schwelle verhindert „amtliche" Zeiten eines viel zu fernen Orts. */
     fun nearest(

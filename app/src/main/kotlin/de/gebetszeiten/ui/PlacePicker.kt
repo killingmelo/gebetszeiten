@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -41,7 +42,11 @@ import de.gebetszeiten.R
 import de.gebetszeiten.data.Cities
 import de.gebetszeiten.data.City
 import de.gebetszeiten.places.PlaceSearchProvider
+import de.gebetszeiten.core.prayertimes.officialtimes.DiyanetPlaces
+import de.gebetszeiten.core.prayertimes.officialtimes.displayName
+import de.gebetszeiten.prayer.OfficialAlternative
 import de.gebetszeiten.prayer.TimesSourceBadge
+import de.gebetszeiten.prayer.officialAlternative
 import de.gebetszeiten.prayer.timesSourceBadge
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -237,6 +242,25 @@ internal fun PlacePicker(
             )
         }
     }
+    // Ersatzort fuer Treffer ohne amtliche Zeiten (Loviisa -> Porvoo): wird
+    // als eigener Eintrag direkt unter dem Treffer angeboten, nie still
+    // uebernommen.
+    val alternatives by produceState(emptyMap<String, OfficialAlternative>(), badges) {
+        value = emptyMap()
+        value = shownMatches.mapNotNull { c ->
+            val key = "${c.name}|${c.latitude}|${c.longitude}"
+            val badge = badges[key] ?: return@mapNotNull null
+            val candidate = de.gebetszeiten.official.DiyanetPlaceIndex.nearestWithin(
+                context, c.latitude, c.longitude, DiyanetPlaces.SUGGEST_MAX_KM,
+            )
+            val alt = officialAlternative(
+                badge,
+                candidate,
+                candidate?.let { de.gebetszeiten.official.DiyanetPlaceIndex.distanceKm(it, c.latitude, c.longitude) },
+            ) ?: return@mapNotNull null
+            key to alt
+        }.toMap()
+    }
 
     if (expanded && !searching && !searchingOnline && shownMatches.isNotEmpty()) {
         if (matches.isEmpty()) {
@@ -294,6 +318,40 @@ internal fun PlacePicker(
                             onPick(c)
                         },
                     )
+                    val alt = alternatives["${c.name}|${c.latitude}|${c.longitude}"]
+                    if (alt != null) {
+                        val altName = alt.place.displayName()
+                        DropdownMenuItem(
+                            text = {
+                                Column(Modifier.padding(start = 16.dp)) {
+                                    Text(altName)
+                                    Text(
+                                        stringResource(R.string.city_alternative_hint, c.name, alt.distanceKm),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        stringResource(R.string.badge_alternative, altName),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                val picked = City(
+                                    name = altName,
+                                    country = alt.place.countryCode,
+                                    latitude = alt.place.latitude,
+                                    longitude = alt.place.longitude,
+                                )
+                                query = TextFieldValue(picked.name)
+                                expanded = false
+                                keyboard?.hide()
+                                focusManager.clearFocus()
+                                onPick(picked)
+                            },
+                        )
+                    }
                 }
             }
         }

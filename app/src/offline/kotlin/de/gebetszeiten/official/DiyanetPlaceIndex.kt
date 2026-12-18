@@ -11,5 +11,6 @@ import de.gebetszeiten.core.prayertimes.officialtimes.DiyanetPlace
 object DiyanetPlaceIndex {
     suspend fun preload(context: Context) = Unit
     suspend fun nearest(context: Context, lat: Double, lng: Double): DiyanetPlace? = null
+    suspend fun nearestWithin(context: Context, lat: Double, lng: Double, maxKm: Double): DiyanetPlace? = null
     fun distanceKm(place: DiyanetPlace, lat: Double, lng: Double): Double = Double.MAX_VALUE
 }
