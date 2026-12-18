@@ -241,9 +241,10 @@ class MainActivity : Activity() {
     )
 
     private suspend fun buildState(): ViewState {
-        val zone = ZoneId.systemDefault()
-        val now = ZonedDateTime.now(zone)
         val s = WearSettings.snapshot(applicationContext)
+        // Zeitzone des Orts, nicht der Uhr (siehe WearSettings.zone).
+        val zone = s.zone
+        val now = ZonedDateTime.now(zone)
 
         val settingsRows = SettingsRows(
             modeText = if (s.showRemaining) getString(R.string.mode_remaining) else getString(R.string.mode_clock),

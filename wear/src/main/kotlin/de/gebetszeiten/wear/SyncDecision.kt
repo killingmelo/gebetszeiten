@@ -24,6 +24,9 @@ object SyncDecision {
          *  [shouldApply]: fehlt er, gewinnt der Sync wie vor Fix-Runde 1
          *  dieser Aufgabe immer. */
         val updatedEpochMs: Long? = null,
+        /** Zeitzone des Orts (`WearSyncContract.KEY_ZONE`), `null` bei einem
+         *  älteren Telefon oder wenn sie nicht eindeutig ist. */
+        val zone: String? = null,
     )
 
     /** Unlesbarer/leerer Payload → null: verwerfen, alter Cache bleibt. */

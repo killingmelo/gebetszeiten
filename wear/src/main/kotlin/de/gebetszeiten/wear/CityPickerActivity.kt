@@ -67,7 +67,7 @@ class CityPickerActivity : Activity() {
     }
 
     private fun pick(city: WearCity) {
-        runBlocking { WearSettings.save(applicationContext, city.name, city.latitude, city.longitude) }
+        runBlocking { WearSettings.save(applicationContext, city.name, city.latitude, city.longitude, city.zone) }
         // New location = new times: re-arm the vibration chain.
         runBlocking { WearVibration.reschedule(applicationContext) }
         // One-off refresh so tile and complication show the new location

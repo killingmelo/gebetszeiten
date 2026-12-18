@@ -39,7 +39,7 @@ object WearVibration {
             alarmManager.cancel(pending)
             return
         }
-        val zone = ZoneId.systemDefault()
+        val zone = WearSettings.zone(context)
         val location = WearSettings.location(context)
         // Leerfall (Task 16): weder amtliche Zeiten noch der Notausgang
         // liefern eine naechste Zeit — es gibt dann nichts, wofuer die Uhr

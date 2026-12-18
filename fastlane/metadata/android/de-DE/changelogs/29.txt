@@ -1,0 +1,1 @@
+• Gibt der Uhr die Zeitzone des Orts mit, damit auch dort Restzeit und Vibration in Ortszeit stimmen.

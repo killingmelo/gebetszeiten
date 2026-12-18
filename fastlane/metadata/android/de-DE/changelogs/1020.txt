@@ -1,0 +1,1 @@
+• Die Uhr rechnet jetzt ebenfalls in der Ortszeit des gewählten Orts: Restzeit und Vibration stimmen auch, wenn Ort und Uhr in verschiedenen Zeitzonen liegen.

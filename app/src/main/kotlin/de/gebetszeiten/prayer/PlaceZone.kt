@@ -73,8 +73,11 @@ fun AppSettings.placeCountry(): String? =
             .firstOrNull { abs(it.latitude - latitude) < 1e-4 && abs(it.longitude - longitude) < 1e-4 }
             ?.country?.ifBlank { null }
 
+/** Die Zeitzone des Orts, wenn sie sich aus dem Land eindeutig ergibt; sonst `null`. */
+fun AppSettings.placeZoneOrNull(): ZoneId? = PlaceZone.forCountry(placeCountry())
+
 /** Die Zeitzone, in der die Zeiten dieses Orts gelten. */
-fun AppSettings.zone(): ZoneId = PlaceZone.forCountry(placeCountry()) ?: ZoneId.systemDefault()
+fun AppSettings.zone(): ZoneId = placeZoneOrNull() ?: ZoneId.systemDefault()
 
 /** Um wie viele Minuten die Uhr am Ort der des Telefons voraus ist (Helsinki
  *  gegen Berlin: +60). 0, wenn beide gleich gehen. */

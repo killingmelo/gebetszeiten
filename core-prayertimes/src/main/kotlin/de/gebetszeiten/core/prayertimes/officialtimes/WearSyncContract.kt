@@ -10,6 +10,11 @@ object WearSyncContract {
     const val KEY_LNG = "lng"
     const val KEY_CITY = "city"
 
+    /** Zeitzone des Orts (`ZoneId`-Name, z. B. „Europe/Helsinki“), wie das
+     *  Telefon sie bestimmt hat. Fehlt, wenn sie nicht eindeutig ist, oder bei
+     *  einer älteren Telefon-App; dann rechnet die Uhr in ihrer eigenen. */
+    const val KEY_ZONE = "zone"
+
     /**
      * Zeitpunkt, zu dem das TELEFON diese Zeiten geholt hat (der Kopf
      * seines eigenen Caches, `updatedEpochMs` — siehe `WearCacheSync.push`

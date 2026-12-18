@@ -47,6 +47,8 @@ object WearSettings {
     private val LAT = doublePreferencesKey("lat")
     private val LNG = doublePreferencesKey("lng")
     private val CITY = stringPreferencesKey("city")
+    /** Zeitzone des Orts (`ZoneId`-Name); fehlt = Zeitzone der Uhr. */
+    private val ZONE = stringPreferencesKey("zone")
     private val SHOW_REMAINING = booleanPreferencesKey("show_remaining")
     private val VIBRATE = booleanPreferencesKey("vibrate")
     private val CALCULATION_FILLS_GAPS = booleanPreferencesKey("calculation_fills_gaps")
@@ -69,6 +71,7 @@ object WearSettings {
         val vibrate: Boolean,
         val calculationFillsGaps: Boolean,
         val showCemaat: Boolean,
+        val zone: java.time.ZoneId,
     )
 
     suspend fun snapshot(context: Context): Snapshot {
@@ -82,6 +85,7 @@ object WearSettings {
             vibrate = prefs[VIBRATE] ?: false,
             calculationFillsGaps = resolveCalculationFillsGaps(context, prefs),
             showCemaat = prefs[SHOW_CEMAAT] ?: false,
+            zone = zoneOf(prefs[ZONE]),
         )
     }
 
@@ -90,6 +94,26 @@ object WearSettings {
         val lat = prefs[LAT]
         val lng = prefs[LNG]
         return if (lat != null && lng != null) GeoLocation(lat, lng) else DEFAULT
+    }
+
+    /** Die Zeitzone, in der die Zeiten des Orts gelten: die vom Telefon
+     *  übernommene bzw. die der Uhr-Ortsliste, sonst die der Uhr. Amtliche
+     *  Zeiten sind Ortszeit; ohne das kämen Restzeit und Vibration eine Stunde
+     *  zu spät, wenn der Ort in einer anderen Zeitzone liegt als die Uhr. */
+    suspend fun zone(context: Context): java.time.ZoneId =
+        zoneOf(context.locationStore.data.first()[ZONE])
+
+    internal fun zoneOf(stored: String?): java.time.ZoneId =
+        stored?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
+
+    /** Zeitzone nachtragen, wenn die Uhr noch am Ort [lat]/[lng] steht (kein
+     *  eigener Ort per Uhr-Liste). Für Telefone, die den Ort schon vor der
+     *  Zeitzone geschickt hatten: der Ort ändert sich dann nicht mehr, die
+     *  Zeitzone käme sonst nie an. */
+    suspend fun saveZoneIfAt(context: Context, lat: Double, lng: Double, zone: String) {
+        context.locationStore.edit {
+            if (de.gebetszeiten.core.prayertimes.officialtimes.stampMatches(it[LAT], it[LNG], lat, lng)) it[ZONE] = zone
+        }
     }
 
     suspend fun city(context: Context): String =
@@ -183,11 +207,12 @@ object WearSettings {
         context.locationStore.edit { it[SHOW_CEMAAT] = value }
     }
 
-    suspend fun save(context: Context, city: String, latitude: Double, longitude: Double) {
+    suspend fun save(context: Context, city: String, latitude: Double, longitude: Double, zone: String?) {
         context.locationStore.edit {
             it[CITY] = city
             it[LAT] = latitude
             it[LNG] = longitude
+            if (zone != null) it[ZONE] = zone else it.remove(ZONE)
         }
     }
 }

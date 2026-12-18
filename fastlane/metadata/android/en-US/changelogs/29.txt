@@ -1,0 +1,1 @@
+• Passes the place's time zone to the watch, so countdown and vibration there use local time as well.

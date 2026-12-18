@@ -47,7 +47,7 @@ class PrayerTileService : TileService() {
     override fun onTileRequest(
         requestParams: RequestBuilders.TileRequest,
     ): ListenableFuture<TileBuilders.Tile> {
-        val zone = ZoneId.systemDefault()
+        val zone = runBlocking { WearSettings.zone(applicationContext) }
         val now = ZonedDateTime.now(zone)
         // Sofort aus dem Cache zeichnen — kein Netz, aber auch keine reine
         // Millisekunden-Sache: `WearPrayer.upcoming` ruft `daily()` fuer

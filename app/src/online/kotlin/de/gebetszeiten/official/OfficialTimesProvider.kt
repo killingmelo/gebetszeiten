@@ -6,6 +6,7 @@ import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
 import de.gebetszeiten.data.AppSettings
 import de.gebetszeiten.net.CompositeDiyanetFetcher
 import de.gebetszeiten.net.create
+import de.gebetszeiten.prayer.placeZoneOrNull
 import java.time.LocalDate
 
 /** Online flavor: official times come from Diyanet (direct, proxy fallback). */
@@ -24,7 +25,10 @@ object OfficialTimesProvider {
      *  `WearSyncContract.KEY_UPDATED`) — `null`, wenn dafuer (noch) kein
      *  Cache-Kopf existiert. */
     suspend fun syncToWear(context: Context, schedule: Map<LocalDate, SixTimes>, settings: AppSettings, updatedEpochMs: Long?) =
-        WearCacheSync.create(context).push(schedule, settings.latitude, settings.longitude, settings.city, updatedEpochMs)
+        WearCacheSync.create(context).push(
+            schedule, settings.latitude, settings.longitude, settings.city, updatedEpochMs,
+            zone = settings.placeZoneOrNull()?.id,
+        )
 
     /** Die Minuten-Verschiebung zur Uhr (eigenes DataItem, wirft nie). */
     suspend fun syncOffsetsToWear(context: Context, offsets: de.gebetszeiten.core.prayertimes.TimeOffsets) =

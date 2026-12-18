@@ -64,7 +64,11 @@ object WearSyncApplier {
             val adopt = SyncDecision.shouldAdoptLocation(payload, synced?.first, synced?.second)
             if (!WearOfficialCache.applySync(context, payload, adopt)) return
             abgelegt = true
-            if (adopt) WearSettings.save(context, payload.city, payload.lat, payload.lng)
+            if (adopt) {
+                WearSettings.save(context, payload.city, payload.lat, payload.lng, payload.zone)
+            } else if (payload.zone != null) {
+                WearSettings.saveZoneIfAt(context, payload.lat, payload.lng, payload.zone)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -116,6 +120,7 @@ object WearSyncApplier {
             } else {
                 null
             },
+            zone = map.getString(WearSyncContract.KEY_ZONE),
         )
     }
 

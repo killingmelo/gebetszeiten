@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * damit der letzte gute Stand auf der Uhr bleibt.
  */
 class WearCacheSync(
-    private val put: suspend (schedule: String, lat: Double, lng: Double, city: String, updatedEpochMs: Long?) -> Unit,
+    private val put: suspend (schedule: String, lat: Double, lng: Double, city: String, updatedEpochMs: Long?, zone: String?) -> Unit,
     private val log: (String, Exception) -> Unit = { msg, e ->
         android.util.Log.w("WearCacheSync", msg, e)
     },
@@ -33,10 +33,10 @@ class WearCacheSync(
      *  Stelle: das waere der Sende-, nicht der Abrufzeitpunkt, und die Uhr
      *  braucht genau Letzteren fuer ihren Freshness-Vergleich (siehe
      *  `WearSyncContract.KEY_UPDATED`). */
-    suspend fun push(schedule: Map<LocalDate, SixTimes>, lat: Double, lng: Double, city: String, updatedEpochMs: Long?) {
+    suspend fun push(schedule: Map<LocalDate, SixTimes>, lat: Double, lng: Double, city: String, updatedEpochMs: Long?, zone: String? = null) {
         if (schedule.isEmpty()) return
         try {
-            put(ScheduleText.serialize(schedule), lat, lng, city, updatedEpochMs)
+            put(ScheduleText.serialize(schedule), lat, lng, city, updatedEpochMs, zone)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -62,7 +62,7 @@ class WearCacheSync(
         }
 
         fun create(context: Context) = WearCacheSync(
-            put = { schedule, lat, lng, city, updatedEpochMs ->
+            put = { schedule, lat, lng, city, updatedEpochMs, zone ->
                 val request = PutDataMapRequest.create(WearSyncContract.PATH).apply {
                     dataMap.putString(WearSyncContract.KEY_SCHEDULE, schedule)
                     dataMap.putDouble(WearSyncContract.KEY_LAT, lat)
@@ -72,6 +72,7 @@ class WearCacheSync(
                     // `WearSyncContract.KEY_UPDATED`) — kein Platzhalterwert,
                     // der auf der Uhr wie ein echter Zeitstempel aussaehe.
                     if (updatedEpochMs != null) dataMap.putLong(WearSyncContract.KEY_UPDATED, updatedEpochMs)
+                    if (zone != null) dataMap.putString(WearSyncContract.KEY_ZONE, zone)
                 }.asPutDataRequest()
                 withContext(Dispatchers.IO) {
                     Tasks.await(Wearable.getDataClient(context).putDataItem(request), 10, TimeUnit.SECONDS)

@@ -1,0 +1,1 @@
+• The watch now also works in the local time of the chosen place: countdown and vibration are right even when place and watch are in different time zones.

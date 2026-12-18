@@ -50,7 +50,7 @@ class PrayerComplicationService : ComplicationDataSourceService() {
         request: ComplicationRequest,
         listener: ComplicationRequestListener,
     ) {
-        val zone = ZoneId.systemDefault()
+        val zone = runBlocking { WearSettings.zone(applicationContext) }
         val now = ZonedDateTime.now(zone)
         // Sofort aus dem Cache zeichnen — kein Netz, aber wie in
         // `PrayerTileService.onTileRequest` auch kein Millisekundengeschaeft:

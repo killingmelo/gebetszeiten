@@ -24,7 +24,7 @@ class WearCacheSyncTest {
     fun `pusht serialisierten Text mit Ort, Stadt und Telefon-Zeitstempel`() = runBlocking {
         val calls = mutableListOf<List<Any?>>()
         val sync = WearCacheSync(
-            put = { text, lat, lng, city, updatedEpochMs -> calls.add(listOf(text, lat, lng, city, updatedEpochMs)) },
+            put = { text, lat, lng, city, updatedEpochMs, _ -> calls.add(listOf(text, lat, lng, city, updatedEpochMs)) },
             log = { _, _ -> },
         )
         sync.push(schedule, 41.0082, 28.9784, "Istanbul", 12_345L)
@@ -39,7 +39,7 @@ class WearCacheSyncTest {
     fun `ohne Telefon-Zeitstempel kommt null durch - nicht 'jetzt beim Senden'`() = runBlocking {
         val calls = mutableListOf<Long?>()
         val sync = WearCacheSync(
-            put = { _, _, _, _, updatedEpochMs -> calls.add(updatedEpochMs) },
+            put = { _, _, _, _, updatedEpochMs, _ -> calls.add(updatedEpochMs) },
             log = { _, _ -> },
         )
         sync.push(schedule, 41.0082, 28.9784, "Istanbul", null)
@@ -49,7 +49,7 @@ class WearCacheSyncTest {
     @Test
     fun `leerer Zeitplan wird nie gepusht`() = runBlocking {
         var calls = 0
-        WearCacheSync(put = { _, _, _, _, _ -> calls++ }, log = { _, _ -> })
+        WearCacheSync(put = { _, _, _, _, _, _ -> calls++ }, log = { _, _ -> })
             .push(emptyMap(), 41.0, 28.9, "Istanbul", 12_345L)
         assertEquals(0, calls)
     }
@@ -57,7 +57,7 @@ class WearCacheSyncTest {
     @Test
     fun `Push-Fehler wird geschluckt und geloggt`() = runBlocking {
         var logged = 0
-        WearCacheSync(put = { _, _, _, _, _ -> error("kein gms") }, log = { _, _ -> logged++ })
+        WearCacheSync(put = { _, _, _, _, _, _ -> error("kein gms") }, log = { _, _ -> logged++ })
             .push(schedule, 41.0, 28.9, "Istanbul", 12_345L)
         assertEquals(1, logged)
     }
@@ -66,9 +66,18 @@ class WearCacheSyncTest {
     fun `CancellationException wird durchgereicht`() {
         assertThrows(CancellationException::class.java) {
             runBlocking {
-                WearCacheSync(put = { _, _, _, _, _ -> throw CancellationException("abbruch") }, log = { _, _ -> })
+                WearCacheSync(put = { _, _, _, _, _, _ -> throw CancellationException("abbruch") }, log = { _, _ -> })
                     .push(schedule, 41.0, 28.9, "Istanbul", 12_345L)
             }
         }
+    }
+
+    @Test
+    fun `Zeitzone des Orts kommt mit, fehlt sie, bleibt sie null`() = runBlocking {
+        val zones = mutableListOf<String?>()
+        val sync = WearCacheSync(put = { _, _, _, _, _, zone -> zones.add(zone) }, log = { _, _ -> })
+        sync.push(schedule, 60.17, 24.94, "Helsinki", 12_345L, zone = "Europe/Helsinki")
+        sync.push(schedule, 60.17, 24.94, "Helsinki", 12_345L)
+        assertEquals(listOf<String?>("Europe/Helsinki", null), zones)
     }
 }
