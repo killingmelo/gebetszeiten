@@ -67,11 +67,11 @@ const val MIN_FUTURE_DAYS: Long = 60
 /** Neu laden, wenn es fuer den Ort keine Zeiten gibt (`!stampOk`) oder weniger
  *  als [minFutureDays] Tage Zukunft ab [today] abgedeckt sind.
  *
- *  **Schwelle 60 Tage.** Die Diyanet-Jahresseite ist ein rollierendes
- *  ~16-Monats-Fenster (am 06.09.2026 live geprueft: 403 Zeilen bis
- *  31.12.2027) — ein Abruf je Ort deckt also ueber ein Jahr ab, und ein Abruf
- *  je Ort und Jahr bleibt ein Abruf je Ort und Jahr. Die hohe Schwelle kostet
- *  damit praktisch nichts, kauft aber zwei Monate Puffer: die App darf zwei
+ *  **Schwelle 60 Tage.** Die Diyanet-Jahresseite liefert 31 Tage ab heute
+ *  (tab-1) plus EIN ganzes Kalenderjahr (tab-2); welches, wechselt ohne
+ *  Ankuendigung (19.09./26.10.2026: 2027, 18.12.2026: wieder 2026). Ein
+ *  Abruf deckt also mal mehr als ein Jahr, mal nur den Rest des laufenden ab.
+ *  Die hohe Schwelle kostet wenig, kauft aber zwei Monate Puffer: die App darf zwei
  *  Monate erfolglos bleiben, bevor der Nutzer es merkt. Genau das ist das
  *  Vertrauen, um das es bei den Favoriten geht.
  *

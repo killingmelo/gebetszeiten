@@ -15,8 +15,13 @@ ein Loch:
 | Tabelle | Inhalt | am 19.09.2026 |
 |---|---|---|
 | `tab-1` | 31 Tage ab heute | 2026-09-19 – 2026-10-19 |
-| `tab-2` | das **nächste** Kalenderjahr | 2027-01-01 – 2027-12-31 |
+| `tab-2` | ein ganzes Kalenderjahr (damals das **nächste**) | 2027-01-01 – 2027-12-31 |
 | — | wird nie ausgeliefert | 2026-10-20 – 2026-12-31 |
+
+**Welches Jahr `tab-2` zeigt, wechselt.** Am 19.09. und 26.10.2026 war es
+2027, am 18.12.2026 überall wieder 2026 (`tab-1` weiter 31 Tage). Einen
+Jahresparameter gibt es nicht. Wer den nächsten Jahrgang holen will, prüft
+vor dem Lauf an zwei, drei Orten, welches Jahr gerade ausgeliefert wird.
 
 Das Skript liest `tab-2`. Die 403 Zeilen, die die Seite insgesamt zeigt, galten
 früher als zusammenhängendes „rollierendes ~16-Monats-Fenster" — sie sind es

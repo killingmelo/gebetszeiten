@@ -13,9 +13,10 @@ import java.time.LocalTime
  * auf den Proxy zurückfallen kann.
  *
  * Zusätzlich wird die Monats-Tabelle (tab-1, heute bis +30 Tage) gelesen
- * und mit der Jahres-Tabelle vereinigt. Grund: ab Ende Oktober zeigt tab-2
- * schon das FOLGEJAHR (Live-Abruf 26.10.2026: nur 01.01.–31.12.2027),
- * einen Jahresparameter gibt es nicht. Ohne tab-1 hätte ein Ort ohne
+ * und mit der Jahres-Tabelle vereinigt. Grund: welches Kalenderjahr tab-2
+ * zeigt, wechselt ohne Ankündigung (Live-Abrufe: 19.09. und 26.10.2026 nur
+ * 2027, 18.12.2026 wieder nur 2026), einen Jahresparameter gibt es nicht.
+ * Zeigt tab-2 das Folgejahr, hätte ein Ort ohne
  * Zwischenspeicher dann keinen einzigen Tag des laufenden Jahres, und der
  * Direktabruf hätte keine Schnittmenge mit EzanVakti — das Quorum könnte
  * ihn nicht prüfen. tab-1 ist nur Zugabe: fehlt oder bricht sie, zählt
