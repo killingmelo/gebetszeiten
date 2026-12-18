@@ -578,6 +578,18 @@ private val KAPITEL_ISHA = Kapitel(
                         "nächsten Morgens.",
                 ),
                 Frage(
+                    "Warum zeigen Kalender verschiedene ʿIšāʾ-Zeiten?",
+                    "Kalender rechnen den Šafaq über die Tiefe der Sonne unter dem Horizont. Welche Tiefe dem " +
+                        "Verschwinden des Rots oder der weißen Helligkeit entspricht, setzen die Herausgeber " +
+                        "verschieden an, meist zwischen 15 und 19 Grad. In Mitteleuropa macht das einige Minuten aus. " +
+                        "Je weiter im Norden, desto flacher sinkt die Sonne und desto größer wird der Abstand: In " +
+                        "Helsinki liegen Mitte Dezember zwischen 15 und 19 Grad gut eine halbe Stunde. Im Sommer sinkt " +
+                        "die Sonne dort monatelang nicht tief genug; dann setzen die Kalender " +
+                        "Ersatzregeln ein, und auch diese unterscheiden sich. Manche Moscheen beten ʿIšāʾ zudem " +
+                        "bewusst später, weil das Aufschieben bis zum ersten Drittel der Nacht empfohlen " +
+                        "ist.{isha-drittel} Die App zeigt die amtliche Zeit von Diyanet.",
+                ),
+                Frage(
                     "Wie spät darf man ʿIšāʾ beten?",
                     "Empfohlen ist, es bis zum ersten Drittel der Nacht aufzuschieben; nach al-Qudūrī bis kurz vor " +
                         "das Drittel.{isha-drittel} Bis zur Mitte der Nacht ist das Aufschieben im Winter " +
