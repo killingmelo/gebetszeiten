@@ -1,5 +1,6 @@
 package de.gebetszeiten.widget
 
+import de.gebetszeiten.prayer.zone
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.toArgb
@@ -399,7 +400,7 @@ class NextPrayerWidget : GlanceAppWidget() {
     private suspend fun buildModel(context: Context, state: Preferences?): Model? {
         val settings = withWidgetChoice(SettingsRepository(context).current(), state)
         val options = optionsOf(state)
-        val zone = ZoneId.systemDefault()
+        val zone = settings.zone()
         val now = ZonedDateTime.now(zone)
         // Keine Zeiten unter den aktuellen Einstellungen: statt auf dem
         // letzten (echten, aber veralteten) Stand einzufrieren, sagt das

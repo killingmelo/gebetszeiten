@@ -567,6 +567,7 @@ internal fun LocationSettings(
                                     latitude = c.latitude,
                                     longitude = c.longitude,
                                     region = c.region,
+                                    country = c.country,
                                 )
                             }
                         },
@@ -583,6 +584,7 @@ internal fun LocationSettings(
                                 latitude = c.latitude,
                                 longitude = c.longitude,
                                 region = c.region,
+                                country = c.country,
                                 recentPlaces = withRecentPlace(recentPlaces, c),
                             )
                         }
@@ -604,6 +606,7 @@ internal fun LocationSettings(
                             latitude = c.latitude,
                             longitude = c.longitude,
                             region = c.region,
+                            country = c.country,
                             recentPlaces = withRecentPlace(recentPlaces, c),
                         )
                     }
@@ -639,6 +642,9 @@ internal fun LocationSettings(
                                 latitude = parsedLat,
                                 longitude = parsedLng,
                                 region = null,
+                                // Manuelle Koordinaten kennen kein Land; die
+                                // Zeiten gelten dann in der Zeitzone des Telefons.
+                                country = null,
                             )
                         }
                     },

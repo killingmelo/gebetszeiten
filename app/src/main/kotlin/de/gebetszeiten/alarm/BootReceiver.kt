@@ -1,5 +1,6 @@
 package de.gebetszeiten.alarm
 
+import de.gebetszeiten.prayer.zone
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,7 +23,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 val settings = SettingsRepository(context).current()
-                val zone = ZoneId.systemDefault()
+                val zone = settings.zone()
                 val now = ZonedDateTime.now(zone)
                 PrayerNotifier.ensureChannel(context)
                 val active = PrayerProvider.currentlyActive(context, settings, zone, now)

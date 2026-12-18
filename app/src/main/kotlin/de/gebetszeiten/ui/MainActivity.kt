@@ -296,6 +296,7 @@ private fun MainScreen(viewModel: PrayerViewModel = viewModel()) {
                                             // nächsten Stern nicht mehr
                                             // unterscheidbar.
                                             region = c.region,
+                                            country = c.country,
                                         ),
                                     )
                                 },

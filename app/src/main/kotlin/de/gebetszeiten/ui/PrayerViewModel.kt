@@ -1,5 +1,6 @@
 package de.gebetszeiten.ui
 
+import de.gebetszeiten.prayer.zone
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -109,7 +110,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun outcomeFor(value: AppSettings): FetchOutcome {
         val app = getApplication<Application>()
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = value.zone()
         val today = java.time.LocalDate.now(zone)
         val hasTimes = PrayerProvider.daily(app, value, today, zone) != null
         val place = de.gebetszeiten.official.DiyanetPlaceIndex
@@ -126,7 +127,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         // Online flavor: refresh the official-times cache (no-op offline).
         PrayerProvider.refreshOfficial(app, value, force = force)
         PrayerNotifier.ensureChannel(app)
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = value.zone()
         val now = java.time.ZonedDateTime.now(zone)
         val active = PrayerProvider.currentlyActive(app, value, zone, now)
             ?.takeIf { it.prayer != de.gebetszeiten.core.prayertimes.Prayer.SUNRISE }

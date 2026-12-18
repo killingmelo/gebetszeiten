@@ -1,5 +1,6 @@
 package de.gebetszeiten.alarm
 
+import de.gebetszeiten.prayer.zone
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -42,7 +43,7 @@ object PrayerAlarmScheduler {
      * keine Stelle mehr, an der sich eine solche Verschachtelung unbemerkt
      * einschleichen koennte.
      */
-    suspend fun scheduleNext(context: Context, settings: AppSettings, zone: ZoneId = ZoneId.systemDefault()) {
+    suspend fun scheduleNext(context: Context, settings: AppSettings, zone: ZoneId = settings.zone()) {
         val now = ZonedDateTime.now(zone)
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val nowMillis = System.currentTimeMillis()

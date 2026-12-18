@@ -121,7 +121,7 @@ object PrayerProvider {
         // frischt dieser Aufruf den Cache jetzt auch fuer ihn auf.
         if (!settings.canFetchOfficial()) return
         val cache = OfficialTimesCache(context)
-        val today = LocalDate.now()
+        val today = LocalDate.now(settings.zone())
         val now = System.currentTimeMillis()
         val active = settings.latitude to settings.longitude
         // Angeheftete Orte fuer die Verdraengung: ein Favorit darf nie aus

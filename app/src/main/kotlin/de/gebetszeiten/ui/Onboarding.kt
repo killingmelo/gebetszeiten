@@ -171,6 +171,7 @@ private fun OnboardingPlaceStep(draft: AppSettings, onChange: (AppSettings) -> U
                     latitude = c.latitude,
                     longitude = c.longitude,
                     region = c.region,
+                    country = c.country,
                 ),
             )
         },

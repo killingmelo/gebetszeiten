@@ -24,6 +24,12 @@ data class AppSettings(
      *  ein Suchtreffer seine Region beim Speichern, und `recentPlaceLabel`
      *  könnte zwei Favoriten „Esenköy" nie auseinanderhalten. */
     val region: String? = null,
+    /** Land des aktuellen Orts (ISO-3166 alpha-2, z. B. „FI“), sofern bekannt.
+     *  Daraus ergibt sich die Zeitzone des Orts ([de.gebetszeiten.prayer.zone]):
+     *  amtliche Zeiten sind Ortszeit, und ein Alarm für Helsinki muss auf
+     *  Helsinki-Zeit fallen, auch wenn das Telefon noch auf deutscher Zeit
+     *  steht. `null` (manuelle Koordinaten, Altbestand) = Zeitzone des Telefons. */
+    val country: String? = null,
     /** Online flavor: use official Diyanet times fetched online (else offline calc).
      *  Im Online-Flavor ab Werk an — amtliche Zeiten sind der Zweck des Flavors;
      *  der Settings-Schalter bleibt das Opt-out. Offline immer false. */
@@ -238,6 +244,7 @@ data class AppSettings(
             longitude = 11.0767,
             city = "Nürnberg",
             region = null,
+            country = "DE",
             useOnline = de.gebetszeiten.official.OfficialTimesProvider.isOnline,
             calculationFillsGaps = false,
             showNafl = false,
@@ -373,6 +380,7 @@ class SettingsRepository(private val context: Context) {
         val LNG = doublePreferencesKey("longitude")
         val CITY = stringPreferencesKey("city")
         val REGION = stringPreferencesKey("region")
+        val COUNTRY = stringPreferencesKey("country")
         val COUNTDOWN = booleanPreferencesKey("show_countdown")
         val USE_ONLINE = booleanPreferencesKey("use_online")
         val USE_ONLINE_MIGRATED = booleanPreferencesKey("use_online_migrated")
@@ -518,6 +526,9 @@ class SettingsRepository(private val context: Context) {
             longitude = prefs[Keys.LNG] ?: AppSettings.DEFAULT.longitude,
             city = prefs[Keys.CITY] ?: AppSettings.DEFAULT.city,
             region = regionFromPref(prefs[Keys.REGION]),
+            // Ohne gespeicherten Ort gilt der Werksort samt Land; ein
+            // gespeicherter Ort ohne Land (Altbestand) bleibt ohne.
+            country = if (prefs[Keys.LAT] == null) AppSettings.DEFAULT.country else regionFromPref(prefs[Keys.COUNTRY]),
             useOnline = useOnline,
             calculationFillsGaps = calculationFillsGaps,
             showNafl = prefs[Keys.SHOW_NAFL] ?: AppSettings.DEFAULT.showNafl,
@@ -578,6 +589,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LNG] = value.longitude
             prefs[Keys.CITY] = value.city
             prefs[Keys.REGION] = regionToPref(value.region)
+            prefs[Keys.COUNTRY] = regionToPref(value.country)
             prefs[Keys.USE_ONLINE] = value.useOnline
             prefs[Keys.CALCULATION_FILLS_GAPS] = value.calculationFillsGaps
             // Auch hier gesetzt, nicht nur beim Lesen (dasselbe Muster wie

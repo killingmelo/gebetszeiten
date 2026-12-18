@@ -1,5 +1,6 @@
 package de.gebetszeiten.ui.verstehen
 
+import de.gebetszeiten.prayer.zone
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,12 +109,12 @@ fun VerstehenNeuScreen(
 
     // Einmal pro Minute neu (Zeitzeile, Freitag), nur im Vordergrund wie auf „Heute“.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val now by produceState(ZonedDateTime.now(), lifecycle) {
+    val now by produceState(ZonedDateTime.now(settings.zone()), lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            value = ZonedDateTime.now() // sofort auffrischen, wenn die App wieder sichtbar wird
+            value = ZonedDateTime.now(settings.zone()) // sofort auffrischen, wenn die App wieder sichtbar wird
             while (true) {
                 delay(60_000L - System.currentTimeMillis() % 60_000L)
-                value = ZonedDateTime.now()
+                value = ZonedDateTime.now(settings.zone())
             }
         }
     }
@@ -121,7 +122,7 @@ fun VerstehenNeuScreen(
     // Heutige Zeiten für die Zeitzeilen; ohne amtliche Zeiten (kein Ort) bleibt day null.
     val today = now.toLocalDate()
     val day by produceState<VerstehenDay?>(null, settings, today) {
-        val zone = ZoneId.systemDefault()
+        val zone = settings.zone()
         val times = PrayerProvider.daily(context, settings, today, zone)
         val nextFajr = PrayerProvider.daily(context, settings, today.plusDays(1), zone)?.fajr
         value = times?.let { VerstehenDay(it, IslamicWindows.karaha(it), IslamicWindows.nafl(it, nextFajr), nextFajr) }
@@ -160,7 +161,7 @@ fun VerstehenNeuScreen(
     LaunchedEffect(day) {
         val d = day ?: return@LaunchedEffect
         if (!opened) {
-            val moment = heroState(d.times, d.karaha, d.nafl, d.nextFajr, ZonedDateTime.now(), isToday = true).moment
+            val moment = heroState(d.times, d.karaha, d.nafl, d.nextFajr, ZonedDateTime.now(settings.zone()), isToday = true).moment
             opened = true
             springe(zielVonMoment(moment))
         }

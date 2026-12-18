@@ -1,5 +1,8 @@
 package de.gebetszeiten.ui
 
+import de.gebetszeiten.prayer.zone
+import de.gebetszeiten.prayer.zoneDifferenceMinutes
+import de.gebetszeiten.prayer.zoneDifferenceText
 import androidx.annotation.StringRes
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
@@ -201,7 +204,8 @@ internal fun HeuteScreen(
     onExplain: (Section) -> Unit,
 ) {
     val context = LocalContext.current
-    val zone = ZoneId.systemDefault()
+    // Zeitzone des Orts, nicht des Telefons (siehe PlaceZone).
+    val zone = settings.zone()
     val t = LocalTokens.current
 
     var tick by remember { mutableIntStateOf(0) }
@@ -371,6 +375,7 @@ internal fun HeuteScreen(
                 text = listOfNotNull(
                     stringResource(dataCreditRes(officialName != null), officialName ?: settings.city),
                     offsetSummaryText(settings.timeOffsets),
+                    zoneNoteText(zone, now),
                 ).joinToString("\n"),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = t.stone,
@@ -419,6 +424,16 @@ internal fun Modifier.hairlineBelow(color: Color, inset: Dp = 0.dp): Modifier = 
 }
 
 /** Datumszeile in Großbuchstaben mit Hijri-Datum, links und rechts der Tageswechsel. */
+/** Ort und Telefon in verschiedenen Zeitzonen (Helsinki von Deutschland
+ *  aus, oder am Reisetag): sagen, dass die Uhrzeiten Ortszeit sind. */
+@Composable
+private fun zoneNoteText(placeZone: ZoneId, now: ZonedDateTime): String? {
+    val diff = zoneDifferenceMinutes(placeZone, ZoneId.systemDefault(), now.toInstant())
+    if (diff == 0) return null
+    val amount = zoneDifferenceText(diff)
+    return stringResource(if (diff > 0) R.string.zone_note_ahead else R.string.zone_note_behind, amount)
+}
+
 @Composable
 private fun DateLine(
     date: LocalDate,

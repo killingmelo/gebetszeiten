@@ -1,5 +1,6 @@
 package de.gebetszeiten.widget
 
+import de.gebetszeiten.prayer.zone
 import android.content.Context
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
@@ -21,7 +22,7 @@ class NextPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                PrayerAlarmScheduler.scheduleNext(context, SettingsRepository(context).current(), ZoneId.systemDefault())
+                PrayerAlarmScheduler.scheduleNext(context, SettingsRepository(context).current())
             } catch (e: Exception) {
                 // Eine Neuplanung darf den Prozess nie abstürzen lassen.
                 Log.w("NextPrayerWidgetReceiver", "Neuplanung nach dem Platzieren fehlgeschlagen", e)

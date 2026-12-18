@@ -120,6 +120,9 @@
     <!-- Ersatzort unter einem Treffer ohne amtliche Zeiten (Loviisa → Porvoo). -->
     <string name="city_alternative_hint">Nächster Diyanet-Ort zu %1$s, %2$d km entfernt</string>
     <string name="badge_alternative">Amtlich · %1$s</string>
+    <!-- Ort in anderer Zeitzone als das Telefon (Helsinki von Deutschland aus). -->
+    <string name="zone_note_ahead">Uhrzeiten in Ortszeit, dort %1$s später als auf diesem Telefon</string>
+    <string name="zone_note_behind">Uhrzeiten in Ortszeit, dort %1$s früher als auf diesem Telefon</string>
     <string name="settings_latitude">Breite</string>
     <string name="settings_longitude">Länge</string>
     <string name="settings_coordinate_error">Gültige Werte: Breite -90 bis 90, Länge -180 bis 180.</string>

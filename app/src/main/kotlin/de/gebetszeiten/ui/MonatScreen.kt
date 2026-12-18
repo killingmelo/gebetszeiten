@@ -1,5 +1,6 @@
 package de.gebetszeiten.ui
 
+import de.gebetszeiten.prayer.zone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,7 +71,7 @@ private data class MonatRow(val date: LocalDate, val times: List<String?>) {
 @Composable
 internal fun MonatScreen(inner: PaddingValues, settings: AppSettings) {
     val context = LocalContext.current
-    val zone = ZoneId.systemDefault()
+    val zone = settings.zone()
     val t = LocalTokens.current
     var month by rememberSaveable { mutableStateOf(YearMonth.now(zone)) }
     val today = LocalDate.now(zone)
