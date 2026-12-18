@@ -1,0 +1,4 @@
+• Travelling: a place's times now count in its local time. Pick Helsinki from Germany and the countdown and reminder land on the right minute; “Today” shows the time difference.
+• Place search: if a place has no official times, the app offers the nearest Diyanet place within 60 km (Loviisa: Porvoo).
+• “Understanding”: why calendars show different ʿIšāʾ times.
+• Qibla: more accurate reading, hint to hold the phone flat.
