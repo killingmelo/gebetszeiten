@@ -1,0 +1,1 @@
+• Zeigt bei frisch geladenen Zeiten das Enddatum statt „nur noch 30 Tage“, wenn Diyanet nur einen Monat im Voraus liefert.

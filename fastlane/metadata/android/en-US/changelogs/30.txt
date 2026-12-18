@@ -1,0 +1,1 @@
+• Shows the end date instead of "only 30 days left" when Diyanet publishes only one month ahead.

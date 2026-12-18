@@ -21,8 +21,8 @@ android {
         applicationId = "de.gebetszeiten"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.5.4"
+        versionCode = 30
+        versionName = "0.5.5"
     }
 
     flavorDimensions += "connectivity"
