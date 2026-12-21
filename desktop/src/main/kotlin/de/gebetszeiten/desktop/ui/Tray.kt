@@ -26,10 +26,11 @@ class Tray(
     onQuit: () -> Unit,
     onMuteHour: (Boolean) -> Unit = {},
     onTestBanner: () -> Unit = {},
+    onRefresh: () -> Unit = {},
 ) {
     private val fieldItem = CheckboxMenuItem("Feld in der Taskleiste", true)
     private val muteItem = CheckboxMenuItem("Töne 1 Stunde aus", false)
-    private val stopItem = MenuItem("Ezan stoppen").apply { isEnabled = false }
+    private val stopItem = MenuItem("Aḏān stoppen").apply { isEnabled = false }
     private var icon: TrayIcon? = null
 
     val available: Boolean get() = icon != null
@@ -38,6 +39,7 @@ class Tray(
         if (SystemTray.isSupported()) {
             val menu = PopupMenu()
             menu.add(MenuItem("Heutige Zeiten").apply { addActionListener { onToday() } })
+            menu.add(MenuItem("Jetzt aktualisieren").apply { addActionListener { onRefresh() } })
             menu.add(MenuItem("Einstellungen").apply { addActionListener { onSettings() } })
             menu.addSeparator()
             fieldItem.addItemListener { onToggleField() }

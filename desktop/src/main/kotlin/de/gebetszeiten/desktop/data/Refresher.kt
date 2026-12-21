@@ -24,10 +24,10 @@ class Refresher(
     private val clock: () -> Long,
 ) {
 
-    suspend fun refresh(s: DesktopSettings, force: Boolean) {
+    suspend fun refresh(s: DesktopSettings, force: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
         val active = s.coords ?: return
         val now = clock()
-        val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val (lat, lng) = chooseTarget(
             due = if (force) emptyList() else cache.dueOrder(active, today),
             activeCoords = active,

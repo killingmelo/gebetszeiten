@@ -3,7 +3,7 @@
 Kleines Windows-11-Programm: ein Feld links neben der Uhr zeigt das nächste Gebet und
 die Restzeit (bzw. die Karaha-Zeile), genau wie die Benachrichtigung der Handy-App.
 Dazu ein Tray-Symbol (Heutige Zeiten, Einstellungen, Feld an/aus, Töne 1 Stunde aus,
-Ezan stoppen, Benachrichtigung testen, Beenden), Erinnerungen als eigenes Banner oder
+Aḏān stoppen, Jetzt aktualisieren, Benachrichtigung testen, Beenden), Erinnerungen als eigenes Banner oder
 Windows-Benachrichtigung mit Tönen, optional ein Ezan.
 
 Erinnerungen und Hinweise:
@@ -33,13 +33,16 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 ```
 
 Ergebnis: `desktop\build\package\Gebetszeiten\Gebetszeiten.exe` (Programmordner mit
-eigener Java-Laufzeit, kein Installer – ein MSI bräuchte das WiX-Toolset). Den ganzen
+eigener Java-Laufzeit, kein Installer: ein MSI bräuchte das WiX-Toolset). Den ganzen
 Ordner `Gebetszeiten` kopieren, nicht nur die .exe.
 
 `packageApp` braucht `jpackage` aus einem vollen JDK; das JBR von Android Studio hat
 keins. Standard ist eine Java-25-Toolchain (auf dem Entwicklungs-PC Temurin 25 unter
 `C:\Program Files\Eclipse Adoptium`, Gradle findet es selbst). Anderes JDK:
 `-PjpackageJdk=<Version>`.
+
+Läuft das Programm gerade aus `build\package`, ist die exe gesperrt. Dann in einen anderen
+Ordner bauen: `-PpackageDir=package-neu`.
 
 ## Starten
 
@@ -82,8 +85,12 @@ oder Umgebungsvariable `GEBETSZEITEN_DATA_DIR=<Ordner>` (die Eigenschaft gewinnt
   (oder an einem fehlenden Tray-Symbol) und legt das Tray-Symbol neu an; das Feld
   hängt sich über `reattachIfNeeded` neu ein.
 - Ezan und Töne nur, wenn Windows nicht auf „Nicht stören“/Fokus steht und nicht
-  „Töne 1 Stunde aus“ gewählt ist; die Anzeige kommt immer. „Ezan stoppen“ im Banner
-  oder im Tray-Menü beendet ihn.
+  „Töne 1 Stunde aus“ gewählt ist; die Anzeige kommt immer. „Aḏān stoppen“ im Banner, im
+  Tages-Popup (Klick auf das Feld) oder im Tray-Menü beendet ihn; solange er läuft,
+  schließt das Banner nicht von selbst.
+- Zeiten gelten in der Zeitzone des Orts (`PlaceZones`, `zones.tsv` aus
+  `tools/zones/build_zones.mjs`). Geht die Uhr dort anders als am PC, steht das im Popup.
+- Ortssuche: führt Diyanet den Ort nicht, bietet sie den nächsten mit Zeiten an (bis 60 km).
 - Farben folgen Windows hell/dunkel (`AppsUseLightTheme`): Popup und Banner bei jedem
   Öffnen, das Einstellungsfenster beim Programmstart.
 

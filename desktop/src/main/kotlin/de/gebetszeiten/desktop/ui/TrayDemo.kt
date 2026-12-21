@@ -39,13 +39,16 @@ fun runTrayDemo(args: Array<String>) {
         source = "Diyanet · Stand ${LocalDate.now().format(DE)}",
         hijri = HijriDay(16, 5, 1448),
         todayLine = "Ǧumʿa",
+        zoneNote = "Uhrzeiten in Ortszeit, dort 1 Stunde später als auf diesem PC".takeIf { args.contains("--voll") },
+        fetchError = "Letzter Abruf 21.12., 20:10: Kein Netz".takeIf { args.contains("--voll") },
+        ezanPlaying = args.contains("--voll"),
         reading = Reading("genel", "", "Beispieltext des Tages für die Handprobe.", "Quelle, Werk, S. 1", ""),
     )
     val tray = Tray(
         onToday = { popup.showAbove(anchor(), info) },
         onSettings = { println("Einstellungen") },
         onToggleField = { println("Feld umgeschaltet") },
-        onStopEzan = { println("Ezan stoppen") },
+        onStopEzan = { println("Aḏān stoppen") },
         onQuit = { System.exit(0) },
     )
     println("tray.available=${tray.available} quiet=${FocusState.quiet()} ${FocusState.describe()} scale=${systemScale()}")
@@ -80,6 +83,20 @@ fun runTrayDemo(args: Array<String>) {
             bannerDemo!!.snapshot()?.let { javax.imageio.ImageIO.write(it, "png", java.io.File(path)) }
         }
         println("banner: lesetexte=${readings.size} stack=$stack")
+    }
+
+    // --banner-halt: Banner mit 1 s Laufzeit bleibt, solange der Aḏān laeuft, und schliesst danach.
+    if (args.contains("--banner-halt")) {
+        lateinit var stack: BannerStack
+        javax.swing.SwingUtilities.invokeAndWait {
+            stack = BannerStack(onStopEzan = {})
+            stack.show(NotifyEvent(ZonedDateTime.now(ZoneId.of("Europe/Helsinki")), EventKind.PRAYER, Prayer.ASR, "ʿAṣr", "Es ist Zeit für ʿAṣr", true), null, 1, ezanPlaying = true)
+        }
+        Thread.sleep(2500)
+        println("banner waehrend Aḏān offen: ${stack.snapshot() != null}")
+        javax.swing.SwingUtilities.invokeAndWait { stack.setEzanPlaying(false) }
+        Thread.sleep(2500)
+        println("banner danach offen: ${stack.snapshot() != null}")
     }
 
     if (ezanFile != null) {

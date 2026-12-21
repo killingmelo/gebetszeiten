@@ -77,8 +77,20 @@ class TickerTest {
     fun popupSourceLineNamesOriginAndDate() {
         val updated = at(9, 30).toInstant().toEpochMilli()
         assertEquals("Diyanet · Stand 25.10.2026", sourceLine(hasTimes = true, fromCache = true, updatedEpochMs = updated, zone = zone))
+        assertEquals(
+            "Diyanet · Stand 25.10.2026 · reicht bis 24.11.2026",
+            sourceLine(true, true, updated, zone, coveredUntil = java.time.LocalDate.of(2026, 11, 24)),
+        )
         assertEquals("Diyanet · mitgelieferte Tabelle", sourceLine(hasTimes = true, fromCache = false, updatedEpochMs = null, zone = zone))
         assertEquals("Keine amtlichen Zeiten", sourceLine(hasTimes = false, fromCache = false, updatedEpochMs = updated, zone = zone))
+    }
+
+    @Test
+    fun fetchErrorLineOnlyAfterFailure() {
+        val t = at(9, 30).toInstant().toEpochMilli()
+        assertNull(fetchErrorLine(null, zone))
+        assertNull(fetchErrorLine(de.gebetszeiten.desktop.data.CacheStatus(null, t, null), zone))
+        assertEquals("Letzter Abruf 25.10., 09:30: Kein Netz", fetchErrorLine(de.gebetszeiten.desktop.data.CacheStatus(null, t, "Kein Netz"), zone))
     }
 
     @Test

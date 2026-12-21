@@ -38,6 +38,13 @@ sourceSets {
     }
 }
 
+// Weltweite Ortsliste der Handy-App, fuer Ersatzorte in der Ortssuche.
+tasks.processResources {
+    from(rootProject.files("app/src/main/assets/cities.tsv", "app/src/main/assets/city-aliases.tsv")) { into("cities") }
+}
+
+// Anderer Zielordner, wenn das Programm gerade aus build/package laeuft
+// (die exe ist dann gesperrt): -PpackageDir=package-neu
 // Programmordner mit Gebetszeiten.exe: build/package/Gebetszeiten/ (kein MSI,
 // das braeuchte WiX). jpackage kommt aus einer Java-Toolchain mit vollem JDK;
 // das JBR von Android Studio hat keins. Auf dem Entwicklungs-PC ist das
@@ -52,7 +59,7 @@ tasks.register<Exec>("packageApp") {
     dependsOn("installDist")
     val libDir = layout.buildDirectory.dir("install/desktop/lib")
     val icon = layout.projectDirectory.file("src/main/resources/icon.ico")
-    val dest = layout.buildDirectory.dir("package")
+    val dest = layout.buildDirectory.dir(providers.gradleProperty("packageDir").orElse("package"))
     val launcher = jpackageLauncher
     inputs.dir(libDir)
     inputs.file(icon)
@@ -71,6 +78,11 @@ tasks.register<Exec>("packageApp") {
             "--main-class", "de.gebetszeiten.desktop.MainKt",
             "--icon", icon.asFile.absolutePath,
             "--dest", dest.get().asFile.absolutePath,
+            // Deutsche Wochentage und Monate: jdk.localedata fehlt sonst in der Laufzeit
+            // („Mon, 21. Dec“). Mit --add-modules nimmt jpackage nur noch die genannten.
+            // Die uebrigen jlink-Schalter sind jpackages Standard.
+            "--add-modules", "java.se,jdk.accessibility,jdk.localedata,jdk.net,jdk.unsupported,jdk.unsupported.desktop",
+            "--jlink-options", "--strip-native-commands --strip-debug --no-man-pages --no-header-files --include-locales=en,de",
             "--java-options", "-Dfile.encoding=UTF-8",
             // JNA laedt native Bibliotheken; ab Java 24 sonst Warnung, spaeter Sperre.
             "--java-options", "--enable-native-access=ALL-UNNAMED",

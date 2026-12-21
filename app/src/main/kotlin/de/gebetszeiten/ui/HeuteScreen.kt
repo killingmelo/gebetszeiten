@@ -1,8 +1,8 @@
 package de.gebetszeiten.ui
 
 import de.gebetszeiten.prayer.zone
-import de.gebetszeiten.prayer.zoneDifferenceMinutes
-import de.gebetszeiten.prayer.zoneDifferenceText
+import de.gebetszeiten.core.prayertimes.zoneDifferenceMinutes
+import de.gebetszeiten.core.prayertimes.zoneDifferenceText
 import androidx.annotation.StringRes
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable

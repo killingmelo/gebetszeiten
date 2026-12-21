@@ -10,6 +10,7 @@ import de.gebetszeiten.core.prayertimes.display.nextPrayer
 import de.gebetszeiten.desktop.notify.Reading
 import java.awt.BorderLayout
 import java.awt.Color
+import java.awt.Cursor
 import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
@@ -18,6 +19,8 @@ import java.awt.GraphicsEnvironment
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.RenderingHints
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.time.Duration
@@ -48,13 +51,19 @@ data class TodayInfo(
     val hijri: HijriDay? = null,
     val todayLine: String? = null,
     val reading: Reading? = null,
+    /** Ortszeit-Hinweis, siehe `zoneNote`. */
+    val zoneNote: String? = null,
+    /** Grund, warum der letzte Abruf scheiterte. */
+    val fetchError: String? = null,
+    /** Zeigt „Aḏān stoppen“. */
+    val ezanPlaying: Boolean = false,
 )
 
 /**
  * Kleines randloses Fenster mit den Zeiten des Tages. Schliesst bei
  * Fokusverlust. Alle Masse laufen ueber [scaled] (der Prozess hat Swing-uiScale 1).
  */
-class TodayPopup {
+class TodayPopup(private val onStopEzan: () -> Unit = {}) {
     private var dialog: JDialog? = null
 
     /**
@@ -100,7 +109,7 @@ class TodayPopup {
             isAlwaysOnTop = true
             focusableWindowState = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
-            contentPane = Content(p).build(info, now)
+            contentPane = Content(p) { onStopEzan(); dispose() }.build(info, now)
             pack()
             // Fokusverlust schliesst; zuerst muss das Fenster ihn bekommen haben.
             addWindowFocusListener(object : WindowAdapter() {
@@ -130,7 +139,7 @@ class TodayPopup {
     }
 
     /** Aufbau mit einer Palette; nur auf dem EDT. */
-    private class Content(private val p: Palette) {
+    private class Content(private val p: Palette, private val stopEzan: () -> Unit) {
 
         fun build(info: TodayInfo, now: ZonedDateTime): JPanel {
             val panel = object : JPanel() {
@@ -148,6 +157,14 @@ class TodayPopup {
             val day = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN)
             panel.add(label("$day, ${now.format(DATE)}", 12, Font.PLAIN, p.muted))
             info.hijri?.let { panel.add(label(it.text(), 12, Font.PLAIN, p.muted)) }
+            info.zoneNote?.let {
+                panel.add(Box.createVerticalStrut(scaled(4)))
+                panel.add(wrapped(it, Theme.font(12), p.warn))
+            }
+            if (info.ezanPlaying) {
+                panel.add(Box.createVerticalStrut(scaled(10)))
+                panel.add(stopButton())
+            }
             info.todayLine?.let {
                 panel.add(Box.createVerticalStrut(scaled(8)))
                 panel.add(chip(it))
@@ -196,7 +213,8 @@ class TodayPopup {
             }
 
             panel.add(Box.createVerticalStrut(scaled(12)))
-            panel.add(label(info.source, 11, Font.PLAIN, p.muted))
+            panel.add(wrapped(info.source, Theme.font(11), p.muted))
+            info.fetchError?.let { panel.add(wrapped(it, Theme.font(11), p.warn)) }
             panel.preferredSize = Dimension(scaled(WIDTH_PX), panel.preferredSize.height)
             return panel
         }
@@ -230,6 +248,27 @@ class TodayPopup {
             card.add(right, BorderLayout.EAST)
             card.maximumSize = Dimension(Int.MAX_VALUE, card.preferredSize.height)
             return card
+        }
+
+        private fun stopButton(): JComponent = object : JLabel("Aḏān stoppen", SwingConstants.CENTER) {
+            override fun paintComponent(g: Graphics) {
+                val g2 = g.create() as Graphics2D
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                g2.color = p.accent
+                g2.fillRoundRect(0, 0, width, height, scaled(8), scaled(8))
+                g2.dispose()
+                super.paintComponent(g)
+            }
+        }.apply {
+            font = Theme.font(13, Font.BOLD)
+            foreground = p.onAccent
+            alignmentX = 0f
+            border = BorderFactory.createEmptyBorder(scaled(7), scaled(10), scaled(7), scaled(10))
+            maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height)
+            cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            addMouseListener(object : MouseAdapter() {
+                override fun mousePressed(e: MouseEvent) = stopEzan()
+            })
         }
 
         private fun chip(text: String): JComponent = wrapped("• $text",Theme.font(12, Font.BOLD), p.accent)
@@ -289,7 +328,7 @@ class TodayPopup {
 
         private fun excerpt(s: String) = if (s.length <= 220) s else s.take(220).substringBeforeLast(' ') + " …"
 
-        private fun span(a: ZonedDateTime, b: ZonedDateTime) = "${a.format(HHMM)}–${b.format(HHMM)}"
+        private fun span(a: ZonedDateTime, b: ZonedDateTime) = "${a.format(HHMM)} bis ${b.format(HHMM)}"
 
         private fun isIn(now: ZonedDateTime, a: ZonedDateTime, b: ZonedDateTime) = !now.isBefore(a) && now.isBefore(b)
     }

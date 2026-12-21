@@ -1,6 +1,8 @@
 package de.gebetszeiten.prayer
 
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
+import de.gebetszeiten.core.prayertimes.zoneDifferenceMinutes
+import de.gebetszeiten.core.prayertimes.zoneDifferenceText
 import de.gebetszeiten.data.AppSettings
 import de.gebetszeiten.data.City
 import de.gebetszeiten.data.Favorite

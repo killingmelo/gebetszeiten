@@ -8,15 +8,19 @@ import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocation
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocations
 import de.gebetszeiten.core.prayertimes.officialtimes.parseOfficialLocations
 import de.gebetszeiten.desktop.data.BundledTables
+import de.gebetszeiten.desktop.data.CacheStatus
 import de.gebetszeiten.desktop.data.DesktopCache
 import de.gebetszeiten.desktop.data.DesktopSettings
 import de.gebetszeiten.desktop.data.HijriStore
 import de.gebetszeiten.desktop.data.NotifyStyle
+import de.gebetszeiten.desktop.data.PlaceZones
 import de.gebetszeiten.desktop.data.Refresher
 import de.gebetszeiten.desktop.data.ToneChoice
 import de.gebetszeiten.desktop.data.SettingsStore
 import de.gebetszeiten.desktop.data.TimesSource
 import de.gebetszeiten.desktop.data.loadPlaces
+import de.gebetszeiten.desktop.data.substitutePlaces
+import de.gebetszeiten.desktop.data.zoneNote
 import de.gebetszeiten.desktop.display.DisplayState
 import de.gebetszeiten.desktop.display.displayState
 import de.gebetszeiten.desktop.notify.DayContext
@@ -69,13 +73,28 @@ import javax.swing.Timer
 import kotlin.system.exitProcess
 
 private val DATE_DE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val STAMP_DE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM., HH:mm")
 
 /** Fusszeile des Tages-Popups: woher die Zeiten stammen und von wann. */
-fun sourceLine(hasTimes: Boolean, fromCache: Boolean, updatedEpochMs: Long?, zone: ZoneId): String = when {
+fun sourceLine(
+    hasTimes: Boolean,
+    fromCache: Boolean,
+    updatedEpochMs: Long?,
+    zone: ZoneId,
+    coveredUntil: LocalDate? = null,
+): String = when {
     !hasTimes -> "Keine amtlichen Zeiten"
     fromCache && updatedEpochMs != null ->
-        "Diyanet · Stand ${Instant.ofEpochMilli(updatedEpochMs).atZone(zone).toLocalDate().format(DATE_DE)}"
+        "Diyanet · Stand ${Instant.ofEpochMilli(updatedEpochMs).atZone(zone).toLocalDate().format(DATE_DE)}" +
+            coveredUntil?.let { " · reicht bis ${it.format(DATE_DE)}" }.orEmpty()
     else -> "Diyanet · mitgelieferte Tabelle"
+}
+
+/** „Letzter Abruf 21.12., 20:10: Kein Netz“, oder null, wenn er gelang. */
+fun fetchErrorLine(status: CacheStatus?, zone: ZoneId): String? {
+    val error = status?.error ?: return null
+    val at = status.attemptEpochMs?.let { " " + Instant.ofEpochMilli(it).atZone(zone).format(STAMP_DE) }.orEmpty()
+    return "Letzter Abruf$at: $error"
 }
 
 /** Lesetext fuer die Windows-Benachrichtigung: erster Absatz, hoechstens ~160 Zeichen. */
@@ -105,6 +124,7 @@ class DesktopApp(private val dir: Path) {
     private val cache = DesktopCache(dir.resolve("cache.txt"))
     private val times = TimesSource(cache, BundledTables(open))
     private val places = loadPlaces(open)
+    private val placeZones = PlaceZones(places, open)
     private val deLocations: List<OfficialLocation> = readDeLocations()
     private val refresher = Refresher(
         cache,
@@ -115,7 +135,7 @@ class DesktopApp(private val dir: Path) {
         ),
         System::currentTimeMillis,
     )
-    private val ticker = Ticker({ ZonedDateTime.now() }, executor, ::tick, ::watch)
+    private val ticker = Ticker({ placeNow() }, executor, ::tick, ::watch)
     private val hijri = HijriStore(dir.resolve("hijri.txt"))
     private val hijriFetcher = DiyanetDirectFetcher()
     private val readings = Readings.load(open)
@@ -137,6 +157,8 @@ class DesktopApp(private val dir: Path) {
     @Volatile private var hijriTomorrow: HijriDay? = null
     @Volatile private var source: String = sourceLine(false, false, null, ZoneId.systemDefault())
 
+    @Volatile private var fetchError: String? = null
+
     /** Toene (und Ezan) still bis dahin (epoch ms); 0 = nicht stumm. */
     @Volatile private var mutedUntil = 0L
 
@@ -149,14 +171,19 @@ class DesktopApp(private val dir: Path) {
     // Nur im Abruf (unter refreshMutex): hoechstens ein Hicri-Versuch pro Tag.
     private var hijriAttempt: LocalDate? = null
 
+    /** Jetzt, auf der Uhr des gewaehlten Orts; ohne eindeutige Zone die des PCs. */
+    private fun placeNow(s: DesktopSettings = settings): ZonedDateTime = ZonedDateTime.now(zoneOf(s))
+
+    private fun zoneOf(s: DesktopSettings): ZoneId = placeZones.of(s) ?: ZoneId.systemDefault()
+
     fun start() {
         SwingUtilities.invokeAndWait {
             installScaledDefaults()
             banners = BannerStack(onStopEzan = ::stopEzan)
-            popup = TodayPopup()
+            popup = TodayPopup(onStopEzan = ::stopEzan)
             field = TaskbarField(onClick = ::showToday)
             tray = newTray()
-            settingsWindow = SettingsWindow(store, places, onSaved = ::onSaved)
+            settingsWindow = SettingsWindow(store, places, onSaved = ::onSaved, substitutes = { substitutePlaces(open, places, it) })
         }
         lastTaskbar = Win32Taskbar.handleValue(Win32Taskbar.taskbar())
         log("Start: Daten in $dir, Ort ${settings.placeName ?: "-"}, Feld ${settings.taskbarField}, Lesetexte ${readings.size}")
@@ -169,8 +196,8 @@ class DesktopApp(private val dir: Path) {
     // ---- Takt ------------------------------------------------------------
 
     private fun tick() {
-        val now = ZonedDateTime.now()
         val s = settings
+        val now = placeNow(s)
         val prev = lastRun ?: now
         val date = now.toLocalDate()
         val today = times.daily(s, date, now.zone)
@@ -188,8 +215,10 @@ class DesktopApp(private val dir: Path) {
             tray?.setMuted(false)
         }
         source = s.coords?.let { (lat, lng) ->
-            sourceLine(today != null, cache.get(now.toLocalDate(), lat, lng) != null, cache.updatedEpochMs(lat, lng), now.zone)
-        } ?: sourceLine(false, false, null, now.zone)
+            val status = cache.status(lat, lng)
+            fetchError = fetchErrorLine(status, ZoneId.systemDefault())
+            sourceLine(today != null, cache.get(date, lat, lng) != null, cache.updatedEpochMs(lat, lng), ZoneId.systemDefault(), status?.coveredUntil)
+        } ?: sourceLine(false, false, null, now.zone).also { fetchError = null }
 
         val state = displayState(now, today, tomorrow, s.showKaraha, s.exactRemaining)
         if (state != lastState) {
@@ -246,7 +275,7 @@ class DesktopApp(private val dir: Path) {
             // steht und nicht per Tray stummgeschaltet ist.
             val quiet = FocusState.quiet() || System.currentTimeMillis() < mutedUntil
             when (s.notifyStyle) {
-                NotifyStyle.BANNER -> banners.show(e, reading, s.bannerSeconds, ezanPlaying = false)
+                NotifyStyle.BANNER -> banners.show(e, reading, s.bannerSeconds, ezanPlaying = ezan.isPlaying)
                 NotifyStyle.WINDOWS -> tray?.toast(e, reading?.german?.let(::shortExcerpt))
             }
             if (quiet) return@invokeLater
@@ -269,7 +298,7 @@ class DesktopApp(private val dir: Path) {
 
     /** Tray-Menue „Benachrichtigung testen“: ein Hinweis mit dem Text des Tages, ueber den normalen Weg. */
     private fun testNotification() {
-        val now = ZonedDateTime.now()
+        val now = placeNow()
         val e = NotifyEvent(now, EventKind.HINT, null, "Probe", "So sehen Hinweise aus.", false, todayOccasion(now.toLocalDate()))
         executor.execute { fire(e, settings) }
     }
@@ -283,13 +312,13 @@ class DesktopApp(private val dir: Path) {
 
     // ---- Abruf -----------------------------------------------------------
 
-    private fun refresh(force: Boolean) {
+    private fun refresh(force: Boolean, onDone: () -> Unit = {}) {
         val s = settings
         if (s.coords == null) return
         io.launch {
             refreshMutex.withLock {
                 try {
-                    refresher.refresh(s, force)
+                    refresher.refresh(s, force, zoneOf(s))
                     log("Abruf fertig (force=$force)")
                 } catch (e: CancellationException) {
                     throw e
@@ -300,6 +329,8 @@ class DesktopApp(private val dir: Path) {
                 refreshHijri(s)
             }
             ticker.tickNow()
+            // Nach dem Takt, damit Anzeige und Statuszeile schon neu sind.
+            executor.execute { EventQueue.invokeLater(onDone) }
         }
     }
 
@@ -309,7 +340,7 @@ class DesktopApp(private val dir: Path) {
      * Diyanet-ID taugt. Fehler: protokollieren, ohne Hicri weiterlaufen.
      */
     private suspend fun refreshHijri(s: DesktopSettings) {
-        val today = LocalDate.now()
+        val today = placeNow(s).toLocalDate()
         if (hijriAttempt == today || !hijri.needsRefresh(today)) return
         val (lat, lng) = s.coords ?: return
         val id = s.diyanetId ?: cache.cachedLocationId(lat, lng) ?: return
@@ -335,9 +366,15 @@ class DesktopApp(private val dir: Path) {
         onQuit = ::quit,
         onMuteHour = ::muteHour,
         onTestBanner = ::testNotification,
+        onRefresh = ::refreshNow,
     ).also {
         it.setFieldChecked(settings.taskbarField)
         it.setMuted(mutedUntil != 0L)
+    }
+
+    /** Tray „Jetzt aktualisieren“ (EDT): abrufen, danach zeigt das Popup Stand oder Fehler. */
+    private fun refreshNow() {
+        if (settings.coords == null) settingsWindow.show() else refresh(force = true, onDone = ::showToday)
     }
 
     /** Tray „Töne 1 Stunde aus“ (EDT). Der Takt hebt es nach Ablauf wieder auf. */
@@ -375,7 +412,8 @@ class DesktopApp(private val dir: Path) {
 
     private fun showToday() {
         val s = settings
-        val date = LocalDate.now()
+        val now = placeNow(s)
+        val date = now.toLocalDate()
         val h0 = hijriToday
         val h1 = hijriTomorrow
         popup.showAbove(
@@ -389,7 +427,11 @@ class DesktopApp(private val dir: Path) {
                 hijri = h0,
                 todayLine = todayLine(date, h0, h1),
                 reading = if (s.showTexts) readings.pick(todayOccasion(date), date) else null,
+                zoneNote = zoneNote(now.zone, ZoneId.systemDefault(), now.toInstant()),
+                fetchError = fetchError,
+                ezanPlaying = ezan.isPlaying,
             ),
+            now,
         )
     }
 

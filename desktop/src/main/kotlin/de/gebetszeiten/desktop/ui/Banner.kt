@@ -1,5 +1,6 @@
 package de.gebetszeiten.desktop.ui
 
+import de.gebetszeiten.desktop.data.zoneNote
 import de.gebetszeiten.desktop.notify.EventKind
 import de.gebetszeiten.desktop.notify.NotifyEvent
 import de.gebetszeiten.desktop.notify.Reading
@@ -18,6 +19,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.swing.BorderFactory
 import javax.swing.Box
@@ -88,18 +90,23 @@ internal class BannerWindow(
     private val onClosed: (BannerWindow) -> Unit,
 ) {
     val window = JWindow()
-    private val stopButton = button("Ezan stoppen", primary = true).apply {
+    private val stopButton = button("Aḏān stoppen", primary = true).apply {
         isVisible = ezanPlaying
-        addActionListener { onStopEzan(); isVisible = false; refit(); onResized() }
+        addActionListener { onStopEzan() }
     }
     private val more = JPanel()
     private val moreLink = JLabel()
     private var short: JComponent? = null
     private var closed = false
+    private var playing = ezanPlaying
 
     // Steht die Maus darueber (auch ueber Knopf/Text), wartet es eine Runde.
+    // Ebenso, solange der Aḏān laeuft: mit dem Banner verschwaende der Knopf,
+    // der ihn stoppt. Danach zaehlt die Zeit neu (siehe [setEzanPlaying]).
     private val timer: Timer? = if (seconds > 0) {
-        Timer(seconds * 1000) { if (window.contentPane.getMousePosition(true) == null) close() }.apply { isRepeats = true }
+        Timer(seconds * 1000) {
+            if (!playing && window.contentPane.getMousePosition(true) == null) close()
+        }.apply { isRepeats = true }
     } else {
         null
     }
@@ -114,6 +121,8 @@ internal class BannerWindow(
     }
 
     fun setEzanPlaying(playing: Boolean) {
+        if (this.playing && !playing && timer?.isRunning == true) timer.restart()
+        this.playing = playing
         if (stopButton.isVisible != playing) {
             stopButton.isVisible = playing
             refit()
@@ -168,6 +177,10 @@ internal class BannerWindow(
         EventKind.HINT -> "Hinweis"
     }
 
+    /** „ Ortszeit“, wenn die Uhr am Ort anders geht als die des PCs. */
+    private val localHint: String
+        get() = if (zoneNote(event.at.zone, ZoneId.systemDefault(), event.at.toInstant()) == null) "" else " Ortszeit"
+
     private fun build(): JComponent {
         val accent = accentFor(event.kind)
         val root = object : JPanel(BorderLayout()) {
@@ -193,7 +206,7 @@ internal class BannerWindow(
         val head = JPanel(BorderLayout()).apply {
             isOpaque = false
             alignmentX = 0f
-            add(label("${kindLabel(event.kind)} · ${event.at.format(HHMM)}", 11, Font.PLAIN, p.muted), BorderLayout.WEST)
+            add(label("${kindLabel(event.kind)} · ${event.at.format(HHMM)}$localHint", 11, Font.PLAIN, p.muted), BorderLayout.WEST)
             add(label("×", 16, Font.PLAIN, p.muted).apply {
                 cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                 toolTipText = "Schließen"

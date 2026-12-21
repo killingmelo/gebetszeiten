@@ -123,10 +123,10 @@ class NotificationPlanTest {
         val s = plain.copy(fastingHints = true)
         val wednesday = LocalDate.of(2026, 6, 10)
         val th = hints(DayContext(daily(wednesday), next = daily(wednesday.plusDays(1))), s).single()
-        assertEquals("Morgen: Donnerstag – Sunna-Fasten. Saḥūr bis 05:00.", th.text)
+        assertEquals("Morgen ist Sunna-Fasten: Donnerstag. Saḥūr bis 05:00.", th.text)
         assertEquals(at(19, 30), th.at)
         val both = hints(DayContext(daily(wednesday), hijriNext = HijriDay(13, 4, 1448)), s).single()
-        assertEquals("Morgen: Donnerstag und al-Ayyām al-Bīḍ (13.) – Sunna-Fasten.", both.text)
+        assertEquals("Morgen ist Sunna-Fasten: Donnerstag und al-Ayyām al-Bīḍ (13.).", both.text)
         // Im Ramazan und an Bayram kein Sunnet-Fasten-Hinweis.
         assertTrue(hints(DayContext(daily(wednesday), hijriNext = HijriDay(14, 9, 1448)), s).isEmpty())
         assertTrue(hints(DayContext(daily(wednesday), hijriNext = HijriDay(10, 12, 1448)), s).isEmpty())

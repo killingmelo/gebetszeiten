@@ -15,6 +15,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 
+/** [error] = null heisst: der letzte Versuch gelang. */
+data class CacheStatus(val coveredUntil: LocalDate?, val attemptEpochMs: Long?, val error: String?)
+
 /**
  * Zeiten-Cache des Desktops: dieselbe Speicherschicht ([CacheStore]) wie in
  * der Handy-App, nur als eine UTF-8-Datei statt DataStore. Es gibt keine
@@ -40,6 +43,11 @@ class DesktopCache(private val file: Path) {
     @Synchronized
     fun updatedEpochMs(lat: Double, lng: Double): Long? =
         CacheStore.select(readEntries(), lat, lng)?.header?.updatedEpochMs
+
+    /** Letzter abgedeckter Tag und letzter Versuch fuer (lat,lng), fuer die Statuszeile. */
+    @Synchronized
+    fun status(lat: Double, lng: Double): CacheStatus? =
+        CacheStore.select(readEntries(), lat, lng)?.header?.let { CacheStatus(it.lastDate, it.lastAttemptEpochMs, it.lastError) }
 
     /** Erfolgreichen Abruf ablegen; das Versuchsprotokoll des Ortes bleibt. */
     @Synchronized

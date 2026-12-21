@@ -8,6 +8,7 @@ import de.gebetszeiten.desktop.data.Autostart
 import de.gebetszeiten.desktop.data.DesktopSettings
 import de.gebetszeiten.desktop.data.NotifyStyle
 import de.gebetszeiten.desktop.data.SettingsStore
+import de.gebetszeiten.desktop.data.Substitute
 import de.gebetszeiten.desktop.data.ToneChoice
 import de.gebetszeiten.desktop.data.searchPlaces
 import de.gebetszeiten.desktop.notify.EzanPlayer
@@ -66,6 +67,7 @@ class SettingsWindow(
     private val store: SettingsStore,
     private val places: List<DiyanetPlace>,
     private val onSaved: (DesktopSettings) -> Unit,
+    private val substitutes: (String) -> List<Substitute> = { emptyList() },
     private val applyAutostart: (Boolean) -> Unit = { on -> Autostart.currentExe()?.let { Autostart.set(on, it) } },
 ) {
     @Volatile private var ui: SettingsUi? = null
@@ -83,7 +85,7 @@ class SettingsWindow(
 
     internal fun saveOnEdt() = ui?.saveOnEdt() ?: Unit
 
-    private fun ui(): SettingsUi = ui ?: SettingsUi(store, places, onSaved, applyAutostart).also { ui = it }
+    private fun ui(): SettingsUi = ui ?: SettingsUi(store, places, onSaved, substitutes, applyAutostart).also { ui = it }
 
     private fun onEdt(wait: Boolean, block: () -> Unit) {
         when {
@@ -93,6 +95,9 @@ class SettingsWindow(
         }
     }
 }
+
+/** Zeile der Ortssuche: der waehlbare Diyanet-Ort und was dasteht. */
+internal class PlaceRow(val place: DiyanetPlace, val text: String)
 
 /** Ton-Zeile: Auswahl, eigene Datei, Probe. */
 private class ToneRow(val label: String) {
@@ -126,6 +131,7 @@ internal class SettingsUi(
     private val store: SettingsStore,
     private val places: List<DiyanetPlace>,
     private val onSaved: (DesktopSettings) -> Unit,
+    private val substitutes: (String) -> List<Substitute> = { emptyList() },
     private val applyAutostart: (Boolean) -> Unit = { on -> Autostart.currentExe()?.let { Autostart.set(on, it) } },
 ) {
     // Zuerst: Farbschema und Schriften muessen stehen, bevor die Felder unten Komponenten erzeugen.
@@ -136,14 +142,17 @@ internal class SettingsUi(
     private var current: DesktopSettings = store.load()
     private val palette = Theme.current()
 
-    private val frame = JFrame("Gebetszeiten – Einstellungen")
+    private val frame = JFrame("Gebetszeiten: Einstellungen")
     private val tabs = JTabbedPane()
 
     // Ort
     private val searchField = JTextField()
-    private val resultModel = DefaultListModel<DiyanetPlace>()
+    private val resultModel = DefaultListModel<PlaceRow>()
     private val resultList = JList(resultModel)
     private val chosenLabel = JLabel()
+    private val searchNote = JLabel(" ")
+    /** Ersatzorte erst nach einer Tipp-Pause suchen (liest die ganze Ortsliste). */
+    private val substituteTimer = javax.swing.Timer(350) { searchSubstitutes() }.apply { isRepeats = false }
 
     // Erinnerungen
     private val reminderBoxes = REMINDER_PRAYERS.associateWith { JCheckBox(it.germanName()) }
@@ -285,16 +294,17 @@ internal class SettingsUi(
         resultList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         resultList.visibleRowCount = 8
         resultList.cellRenderer = javax.swing.DefaultListCellRenderer().let { base ->
-            javax.swing.ListCellRenderer<DiyanetPlace> { list, value, index, sel, focus ->
-                base.getListCellRendererComponent(list, describe(value), index, sel, focus)
+            javax.swing.ListCellRenderer<PlaceRow> { list, value, index, sel, focus ->
+                base.getListCellRendererComponent(list, value.text, index, sel, focus)
             }
         }
         add(JScrollPane(resultList).apply { preferredSize = Dimension(scaled(400), scaled(200)) }, fill = GridBagConstraints.BOTH)
+        add(searchNote.apply { foreground = palette.muted })
         add(chosenLabel.apply { font = font.deriveFont(Font.BOLD) }, top = 8)
 
         searchField.document.addDocumentListener(onChange { refreshResults() })
         resultList.addListSelectionListener { e ->
-            if (!e.valueIsAdjusting) resultList.selectedValue?.let { choose(it) }
+            if (!e.valueIsAdjusting) resultList.selectedValue?.let { choose(it.place) }
         }
         end()
     }
@@ -307,7 +317,7 @@ internal class SettingsUi(
         })
         labeled("Erinnerung", leadCombo)
         heading("Warnungen")
-        labeled("Vakit endet", endCombo)
+        labeled("Gebetszeit endet", endCombo)
         note("Warnt vor dem Ende jeder gewählten Gebetszeit. Für ʿAṣr gilt der Beginn der Iṣfirār-Karāha als Ende.")
         add(karahaWarning)
         end()
@@ -352,8 +362,8 @@ internal class SettingsUi(
         })
         note("Bei „Nicht stören“ und nach „Töne 1 Stunde aus“ (Tray) bleibt es still; die Anzeige kommt trotzdem.")
 
-        heading("Ezan")
-        add(fileRow("Ezan-Datei", ezanField))
+        heading("Aḏān")
+        add(fileRow("Aḏān-Datei", ezanField))
         add(fileRow("Faǧr eigene Datei", fajrField))
         add(JPanel(BorderLayout(scaled(8), 0)).apply {
             isOpaque = false
@@ -361,7 +371,7 @@ internal class SettingsUi(
             add(volume, BorderLayout.CENTER)
             add(probe, BorderLayout.EAST)
         })
-        note("Ist eine Ezan-Datei gewählt, ersetzt der Ezan den Ton zur Gebetszeit.")
+        note("Ist eine Aḏān-Datei gewählt, ersetzt der Aḏān den Ton zur Gebetszeit. Stoppen: Knopf im Banner, Klick auf das Feld in der Taskleiste oder Tray-Menü. Das Banner bleibt offen, solange er läuft.")
 
         probe.addActionListener { playProbe() }
         val updateProbe = onChange { updateProbeEnabled() }
@@ -484,7 +494,31 @@ internal class SettingsUi(
     private fun refreshResults() {
         val hits = searchPlaces(places, searchField.text)
         resultModel.clear()
-        hits.forEach { resultModel.addElement(it) }
+        hits.forEach { resultModel.addElement(PlaceRow(it, describe(it))) }
+        searchNote.text = " "
+        if (hits.isEmpty() && searchField.text.trim().length >= 3) substituteTimer.restart() else substituteTimer.stop()
+    }
+
+    /** Diyanet fuehrt den Ort nicht: den naechsten mit Zeiten anbieten, wie die Handy-App. */
+    private fun searchSubstitutes() {
+        val query = searchField.text
+        object : javax.swing.SwingWorker<List<Substitute>, Unit>() {
+            override fun doInBackground() = substitutes(query)
+
+            override fun done() {
+                // Inzwischen weitergetippt: das Ergebnis gehoert zu einem alten Text.
+                if (searchField.text != query) return
+                val found = runCatching { get() }.getOrDefault(emptyList())
+                found.forEach {
+                    resultModel.addElement(PlaceRow(it.place, "${it.city} (${it.country}): nächster Ort ${it.place.displayName()}, ${it.distanceKm} km"))
+                }
+                searchNote.text = if (found.isEmpty()) {
+                    "Nicht gefunden. Versuche eine größere Stadt in der Nähe."
+                } else {
+                    "Diyanet führt diesen Ort nicht. Zur Wahl steht der nächste mit Zeiten."
+                }
+            }
+        }.execute()
     }
 
     private fun choose(p: DiyanetPlace) {
@@ -571,7 +605,7 @@ internal class SettingsUi(
             searchField.text = text
             if (resultModel.size() > 0) {
                 resultList.selectedIndex = 0
-                hit = resultModel.getElementAt(0)
+                hit = resultModel.getElementAt(0).place
             }
         }
         return hit

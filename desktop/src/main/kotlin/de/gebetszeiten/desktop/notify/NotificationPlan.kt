@@ -79,7 +79,7 @@ fun notificationEvents(ctx: DayContext, s: DesktopSettings): List<NotifyEvent> {
             kind = EventKind.PRAYER,
             prayer = prayer,
             title = name,
-            text = if (iftar) "Es ist Zeit für $name – Ifṭār. Taqabbala llāh." else "Es ist Zeit für $name",
+            text = if (iftar) "Es ist Zeit für $name und Ifṭār. Taqabbala llāh." else "Es ist Zeit für $name",
             playEzan = s.ezanFile != null || (prayer == Prayer.FAJR && s.fajrEzanFile != null),
             occasion = if (iftar) Occasion.IFTAR else null,
         )
@@ -217,7 +217,7 @@ private fun hints(ctx: DayContext, s: DesktopSettings): List<NotifyEvent> {
         }
         if (reasons.isNotEmpty()) {
             val sahur = ctx.next?.fajr?.let { " Saḥūr bis ${it.format(HHMM)}." } ?: ""
-            hint(t.isha, occasion, "Morgen: ${reasons.joinToString(" und ")} – Sunna-Fasten.$sahur", endOfDay)
+            hint(t.isha, occasion, "Morgen ist Sunna-Fasten: ${reasons.joinToString(" und ")}.$sahur", endOfDay)
         }
     }
 

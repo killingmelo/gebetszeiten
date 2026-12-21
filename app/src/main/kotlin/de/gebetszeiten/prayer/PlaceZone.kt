@@ -1,7 +1,7 @@
 package de.gebetszeiten.prayer
 
+import de.gebetszeiten.core.prayertimes.commonZone
 import de.gebetszeiten.data.AppSettings
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Optional
@@ -26,16 +26,7 @@ object PlaceZone {
 
     /** Die eine Zeitzone unter [candidates], wenn alle im kommenden Jahr
      *  dieselbe Uhrzeit zeigen (Deutschland: Berlin und Büsingen), sonst `null`. */
-    internal fun pick(candidates: List<String>, from: Instant = Instant.now()): ZoneId? {
-        val zones = candidates.mapNotNull { runCatching { ZoneId.of(it) }.getOrNull() }
-        val first = zones.firstOrNull() ?: return null
-        for (day in 0L..366L) {
-            val t = from.plus(Duration.ofDays(day))
-            val offset = first.rules.getOffset(t)
-            if (zones.any { it.rules.getOffset(t) != offset }) return null
-        }
-        return first
-    }
+    internal fun pick(candidates: List<String>, from: Instant = Instant.now()): ZoneId? = commonZone(candidates, from)
 
     private val cache = ConcurrentHashMap<String, Optional<ZoneId>>()
 
@@ -78,18 +69,3 @@ fun AppSettings.placeZoneOrNull(): ZoneId? = PlaceZone.forCountry(placeCountry()
 
 /** Die Zeitzone, in der die Zeiten dieses Orts gelten. */
 fun AppSettings.zone(): ZoneId = placeZoneOrNull() ?: ZoneId.systemDefault()
-
-/** Um wie viele Minuten die Uhr am Ort der des Telefons voraus ist (Helsinki
- *  gegen Berlin: +60). 0, wenn beide gleich gehen. */
-fun zoneDifferenceMinutes(place: ZoneId, device: ZoneId, at: Instant): Int =
-    (place.rules.getOffset(at).totalSeconds - device.rules.getOffset(at).totalSeconds) / 60
-
-/** „1 Stunde“, „2 Stunden“, „4 Stunden 30 Minuten“, „30 Minuten“. */
-fun zoneDifferenceText(minutes: Int): String {
-    val m = abs(minutes)
-    val h = m / 60
-    val rest = m % 60
-    val hours = when (h) { 0 -> null; 1 -> "1 Stunde"; else -> "$h Stunden" }
-    val mins = if (rest == 0) null else "$rest Minuten"
-    return listOfNotNull(hours, mins).joinToString(" ")
-}
