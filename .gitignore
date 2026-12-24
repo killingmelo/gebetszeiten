@@ -18,8 +18,9 @@ keystore.properties
 keystore/
 *.jks
 
-# Claude Code session data
-.claude/
+# Claude Code session data (nur die Skills werden mitversioniert)
+.claude/*
+!.claude/skills/
 
 # Superpowers brainstorming mockups (local only)
 .superpowers/
