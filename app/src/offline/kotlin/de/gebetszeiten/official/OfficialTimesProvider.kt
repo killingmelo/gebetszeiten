@@ -17,5 +17,9 @@ object OfficialTimesProvider {
 
     /** Offline: keine Uhr-Verbindung. */
     @Suppress("UNUSED_PARAMETER")
+    suspend fun syncPlaceToWear(context: Context, settings: AppSettings) = Unit
+
+    /** Offline: keine Uhr-Verbindung. */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun syncOffsetsToWear(context: Context, offsets: de.gebetszeiten.core.prayertimes.TimeOffsets) = Unit
 }

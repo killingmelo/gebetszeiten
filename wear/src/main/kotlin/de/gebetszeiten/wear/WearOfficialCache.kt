@@ -16,7 +16,10 @@ import de.gebetszeiten.core.prayertimes.officialtimes.DueLocation
 import de.gebetszeiten.core.prayertimes.officialtimes.RawEntry
 import de.gebetszeiten.core.prayertimes.officialtimes.ScheduleText
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 private val Context.officialSyncStore: DataStore<Preferences> by preferencesDataStore(name = "wear_official_cache")
@@ -55,17 +58,13 @@ fun migrateLegacySchedule(altText: String?, lat: Double?, lng: Double?): String?
 /**
  * Vom Handy gesyncte amtliche Zeiten — MEHRERE Orte (siehe [CacheStore]),
  * damit ein Ortswechsel auf der Uhr die Zeiten der vorigen Orte nicht
- * wegwirft. `synced_*` bleibt daneben eigenstaendig: zuletzt UEBERNOMMENER
- * Handy-Ort, fuer die Override-Semantik (nur ein NEUER Handy-Ort
- * ueberschreibt die Uhr-Wahl) — das hat mit der Zeiten-Abdeckung nichts zu
- * tun und wird darum nicht ueber [CacheStore] gefuehrt.
+ * wegwirft. Welcher Ort GILT, steht nicht hier, sondern in [WearSettings]
+ * (samt dem zuletzt gemeldeten Telefon-Ort).
  */
 object WearOfficialCache {
 
     private val CACHE_TEXT = stringPreferencesKey("cache_text")
     private val CACHE_MIGRATED = booleanPreferencesKey("cache_migrated")
-    private val SYNCED_LAT = doublePreferencesKey("synced_lat")
-    private val SYNCED_LNG = doublePreferencesKey("synced_lng")
 
     // Schluessel des alten Ein-Ort-Caches. Werden nur noch fuer die einmalige
     // Migration gelesen (siehe [cacheText]) und danach entfernt.
@@ -87,12 +86,8 @@ object WearOfficialCache {
         return ScheduleText.parseDay(entry.body, date)
     }
 
-    suspend fun syncedLocation(context: Context): Pair<Double, Double>? {
-        val prefs = context.officialSyncStore.data.first()
-        val lat = prefs[SYNCED_LAT] ?: return null
-        val lng = prefs[SYNCED_LNG] ?: return null
-        return lat to lng
-    }
+    /** Meldet jede Aenderung am Cache, fuer den gerade sichtbaren Bildschirm. */
+    fun changes(context: Context): Flow<Unit> = context.officialSyncStore.data.drop(1).map { }
 
     /**
      * Wendet einen vom Handy gesyncten [payload] an — AUSSER ein frischerer
@@ -108,11 +103,12 @@ object WearOfficialCache {
      *
      * Rueckgabe: wurde der Sync tatsaechlich angewendet? `false` heisst: der
      * Payload liess sich nicht parsen, ODER ein frischerer eigener Stand hat
-     * ihn ausgestochen — in BEIDEN Faellen wurde NICHTS geschrieben, auch
-     * [adoptedLocation] nicht. Der Aufrufer ([WearSyncApplier]) darf dann
-     * Vibrations-Kette/Tile/Complication unangetastet lassen.
+     * ihn ausgestochen — in BEIDEN Faellen wurde NICHTS geschrieben. Der
+     * Aufrufer ([WearSyncApplier]) darf dann Vibrations-Kette/Tile/
+     * Complication unangetastet lassen, sofern sich auch der Ort nicht
+     * geaendert hat.
      */
-    suspend fun applySync(context: Context, payload: SyncDecision.Payload, adoptedLocation: Boolean): Boolean {
+    suspend fun applySync(context: Context, payload: SyncDecision.Payload): Boolean {
         val schedule = SyncDecision.parse(payload) ?: return false
         var applied = false
         context.officialSyncStore.edit { prefs ->
@@ -131,10 +127,6 @@ object WearOfficialCache {
             )
             val updated = CacheStore.put(entries, CacheEntry(header, schedule), pinnedCoords = emptyList())
             prefs[CACHE_TEXT] = CacheStore.serializeRaw(updated)
-            if (adoptedLocation) {
-                prefs[SYNCED_LAT] = payload.lat
-                prefs[SYNCED_LNG] = payload.lng
-            }
             applied = true
         }
         return applied

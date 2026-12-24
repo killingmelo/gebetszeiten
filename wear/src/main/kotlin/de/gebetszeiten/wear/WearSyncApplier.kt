@@ -43,32 +43,35 @@ object WearSyncApplier {
      * **Wirft nie ausser CancellationException** (Fix-Runde 4, Important 2).
      * Bis dahin war nur der SCHLUSS gekapselt ([notifyWearOfficialRefreshed]
      * faengt selbst ab), alles davor stand ohne `try`:
-     * [WearOfficialCache.syncedLocation] (`store.data.first()`),
-     * [WearOfficialCache.applySync] und [WearSettings.save] (beide
+     * [WearSettings.applyPhonePlace] und [WearOfficialCache.applySync] (beide
      * `store.edit{}`) — keine davon faengt intern, eine `IOException` aus dem
      * DataStore kam also ganz heraus. Der eine Aufrufer ([replayExisting])
      * kapselte das selbst, der andere NICHT: [WearSyncListenerService] ruft
      * diese Funktion per `runBlocking` auf einem Binder-Thread auf, wo eine
      * entkommene Ausnahme unbehandelt an den Default-Handler geht — also in
      * den Prozessabsturz.
+     *
+     * Der Ort wird VOR den Zeiten und unabhaengig von ihnen uebernommen: ob
+     * die mitgeschickten Zeiten frischer sind als die eigenen, sagt nichts
+     * darueber, wo das Telefon gerade steht. Bis Dezember 2026 hing beides
+     * zusammen, und die Uhr verwarf mit aelteren Zeiten auch den neuen Ort.
      */
     suspend fun apply(context: Context, payload: SyncDecision.Payload) {
         // Schon abgelegt? Dann muss das Neuzeichnen unten AUCH dann laufen,
-        // wenn erst danach etwas scheitert (z. B. `WearSettings.save` beim
-        // Ortswechsel) — dieselbe Regel wie in `notifyWearOfficialRefreshed`:
-        // was bereits geschrieben ist, darf nicht unsichtbar bleiben, nur
-        // weil ein spaeterer Schritt scheitert.
+        // wenn erst danach etwas scheitert — dieselbe Regel wie in
+        // `notifyWearOfficialRefreshed`: was bereits geschrieben ist, darf
+        // nicht unsichtbar bleiben, nur weil ein spaeterer Schritt scheitert.
         var abgelegt = false
         try {
-            val synced = WearOfficialCache.syncedLocation(context)
-            val adopt = SyncDecision.shouldAdoptLocation(payload, synced?.first, synced?.second)
-            if (!WearOfficialCache.applySync(context, payload, adopt)) return
-            abgelegt = true
-            if (adopt) {
-                WearSettings.save(context, payload.city, payload.lat, payload.lng, payload.zone)
-            } else if (payload.zone != null) {
-                WearSettings.saveZoneIfAt(context, payload.lat, payload.lng, payload.zone)
-            }
+            // Unlesbare Zeiten: das ganze Paket verwerfen, auch seinen Ort.
+            if (SyncDecision.parse(payload) == null) return
+            abgelegt = WearSettings.applyPhonePlace(
+                context,
+                SyncDecision.PhonePlace(payload.lat, payload.lng, payload.city, payload.zone),
+                direct = false,
+            )
+            if (WearOfficialCache.applySync(context, payload)) abgelegt = true
+            if (!abgelegt) return
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -87,6 +90,56 @@ object WearSyncApplier {
         // entkommen. [notifyWearOfficialRefreshed] faengt beide Schritte
         // in getrennten `try`-Bloecken selbst ab.
         notifyWearOfficialRefreshed(context)
+    }
+
+    /** Den am Telefon gewählten Ort übernehmen ([WearSyncContract.PATH_PLACE]).
+     *  Nur ein tatsächlich neuer Ort zeichnet neu und holt Zeiten; wirft nie
+     *  außer CancellationException. */
+    suspend fun applyPlace(context: Context, item: DataItem) {
+        val changed = try {
+            val place = placeOf(item) ?: return
+            WearSettings.applyPhonePlace(context, place, direct = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("WearSyncApplier", "Ort liess sich nicht übernehmen", e)
+            return
+        }
+        if (!changed) return
+        notifyWearOfficialRefreshed(context)
+        // Das Telefon schickt die Zeiten meist gleich hinterher; scheitert
+        // dort der Abruf, holt die Uhr sie selbst. Beides bremst und bündelt
+        // sich in `refreshWearOfficial`.
+        launchWearRefresh(context)
+    }
+
+    /** Schalter „Ort vom Telefon“. Beim Einschalten ohne bekannten Telefon-Ort
+     *  werden die vorhandenen DataItems nachgeholt. Wirft nie außer
+     *  CancellationException. */
+    suspend fun setFollowPhone(context: Context, value: Boolean) {
+        try {
+            WearSettings.saveFollowPhone(context, value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("WearSyncApplier", "Ort vom Telefon liess sich nicht umschalten", e)
+            return
+        }
+        if (!value) return
+        replayExisting(context)
+        notifyWearOfficialRefreshed(context)
+        launchWearRefresh(context)
+    }
+
+    private fun placeOf(item: DataItem): SyncDecision.PhonePlace? {
+        val map = DataMapItem.fromDataItem(item).dataMap
+        if (!map.containsKey(WearSyncContract.KEY_LAT) || !map.containsKey(WearSyncContract.KEY_LNG)) return null
+        return SyncDecision.PhonePlace(
+            lat = map.getDouble(WearSyncContract.KEY_LAT),
+            lng = map.getDouble(WearSyncContract.KEY_LNG),
+            city = map.getString(WearSyncContract.KEY_CITY) ?: return null,
+            zone = map.getString(WearSyncContract.KEY_ZONE),
+        )
     }
 
     /** Verschiebung vom Telefon übernehmen und neu zeichnen; wirft nie außer CancellationException. */
@@ -125,13 +178,13 @@ object WearSyncApplier {
     }
 
     /**
-     * Holt ein bereits vorhandenes DataItem einmalig nach (nur wenn noch
-     * nie etwas gesynct wurde, siehe [SyncDecision.shouldReplay] — danach
+     * Holt bereits vorhandene DataItems nach (nur solange der Telefon-Ort
+     * unbekannt ist, siehe [SyncDecision.shouldReplay] — danach
      * kostet der App-Start keinen gms-Roundtrip mehr). Wirft nie ausser
      * CancellationException; true, wenn etwas angewendet wurde.
      *
      * Bis Fix-Runde 5 galt diese Zusage NICHT: die Vorpruefung
-     * ([WearOfficialCache.syncedLocation], ein nackter `store.data.first()`,
+     * (heute [WearSettings.phonePlace], ein nackter `store.data.first()`,
      * der nichts faengt, plus [SyncDecision.shouldReplay]) stand VOR dem
      * `try`. Eine DataStore-`IOException` verliess die Funktion damit
      * ungehindert — und der einzige Aufrufer ist `MainActivity.onStart` im
@@ -144,8 +197,8 @@ object WearSyncApplier {
      */
     suspend fun replayExisting(context: Context): Boolean {
         return try {
-            val synced = WearOfficialCache.syncedLocation(context)
-            if (!SyncDecision.shouldReplay(synced?.first, synced?.second)) return false
+            if (!SyncDecision.shouldReplay(WearSettings.phonePlace(context))) return false
+            var gefunden = false
             val payloads = withContext(Dispatchers.IO) {
                 val buffer = Tasks.await(
                     Wearable.getDataClient(context).getDataItems(),
@@ -153,6 +206,12 @@ object WearSyncApplier {
                     TimeUnit.SECONDS,
                 )
                 try {
+                    // Zuerst der Ort: er hat Vorrang vor dem im Zeiten-Paket
+                    // (siehe [SyncDecision.acceptsPlace]).
+                    buffer.filter { it.uri.path == WearSyncContract.PATH_PLACE }.forEach {
+                        applyPlace(context, it)
+                        gefunden = true
+                    }
                     // Beim Nachholen auch die Verschiebung übernehmen (eigenes DataItem).
                     buffer.filter { it.uri.path == WearSyncContract.PATH_OFFSETS }.forEach { applyOffsets(context, it) }
                     buffer.filter { it.uri.path == WearSyncContract.PATH }.mapNotNull(::payloadOf)
@@ -161,7 +220,7 @@ object WearSyncApplier {
                 }
             }
             payloads.forEach { apply(context, it) }
-            payloads.isNotEmpty()
+            gefunden || payloads.isNotEmpty()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -42,12 +42,16 @@ class BootReceiver : BroadcastReceiver() {
                     // Der aktive Ort — dieselben `settings`, aus denen auch
                     // die Zeiten oben kommen.
                     photo = de.gebetszeiten.notify.ongoingPhotoAt(context, settings, zone, now),
+                    place = settings.city,
                     offsets = settings.timeOffsets,
                     look = settings.liveLook(),
                 )
                 PrayerNotifier.updatePauseNotice(context, hasTimes = next != null)
                 NextPrayerWidget.refreshAll(context)
                 PrayerAlarmScheduler.scheduleNext(context, settings, zone)
+                // Nach einem Update der App erfaehrt die Uhr den Ort sofort,
+                // nicht erst beim naechsten Gebet.
+                de.gebetszeiten.official.OfficialTimesProvider.syncPlaceToWear(context, settings)
             } finally {
                 pending.finish()
             }

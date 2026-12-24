@@ -26,7 +26,7 @@ bash gradlew :core-prayertimes:test :net-diyanet-core:test
 ```
 
 Deckt Rechnung, Quellenwahl, Abgleich der drei Quellen und das Lesen gespeicherter Diyanet-Seiten ab, ohne Netz.
-Desktop: `bash gradlew :desktop:test`. Alle Befehle hier sind unter Windows belegt, unter Linux noch nicht.
+Desktop: `bash gradlew :desktop:test`. Alle Test-, Lint- und Baubefehle hier sind unter Windows und Linux belegt.
 
 ## Voll, mit SDK, ohne Gerät
 
@@ -39,8 +39,8 @@ bash gradlew :app:assembleOnlineDebug
 ```
 
 `online` ist die veröffentlichte Variante, `offline` hat kein Internetrecht. Beide müssen grün sein.
-Stand 24.12.2026: Tests core 215, net-diyanet-core 61, desktop 100, net-diyanet 10, app 695 online und
-687 offline, Uhr je 41; Lint 0 Fehler, 29 Warnungen. Weniger Tests oder mehr Warnungen erklären.
+Stand 24.12.2026: Tests core 215, net-diyanet-core 61, desktop 100, net-diyanet 10, app 702 online und
+694 offline, Uhr je 47; Lint 0 Fehler, 29 Warnungen. Weniger Tests oder mehr Warnungen erklären.
 Je Aufgabe 19 bis 99 Sekunden (Windows, gefüllter Gradle-Cache).
 Symbole: `python tools/app-icon/build_app_icon.py --check` (braucht Pillow), `python tools/notification-icons/build_icons.py --check`.
 

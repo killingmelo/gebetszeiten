@@ -45,6 +45,7 @@ Gestaltung steht in `DESIGN.md`, Datenschutz und Sicherheit in `docs/BEDROHUNGSM
 | Ort fehlt bei der Diyanet | Den nächsten Ort mit Zeiten anbieten (bis 60 km), der Nutzer entscheidet. Still zugeordnet wird nur bis 25 km. |
 | Ort in anderer Zeitzone als das Gerät | Es gilt die Zeitzone des Orts. |
 | Uhr und Telefon haben verschiedene Stände | Der frischere Stand am selben Ort gewinnt. |
+| Uhr und Telefon haben verschiedene Orte | Die Uhr folgt dem Telefon. Nur wer an der Uhr selbst einen Ort wählt, behält ihn dort. |
 | Moschee betet anders als die Tabelle | Eigene Verschiebung bis 60 Minuten, ab Werk aus, immer gekennzeichnet. |
 | Mehr Funktion oder weniger Aufwachen | Weniger Aufwachen. Ausnahmen schaltet der Nutzer ein und sieht den Preis. |
 | Schöner oder lesbarer | Lesbarer. Werte stehen in `DESIGN.md`. |

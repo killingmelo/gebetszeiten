@@ -50,7 +50,7 @@ class WearCacheSync(
             try {
                 val request = PutDataMapRequest.create(WearSyncContract.PATH_OFFSETS).apply {
                     dataMap.putString(WearSyncContract.KEY_OFFSETS, offsets.encode())
-                }.asPutDataRequest()
+                }.asPutDataRequest().setUrgent()
                 withContext(Dispatchers.IO) {
                     Tasks.await(Wearable.getDataClient(context).putDataItem(request), 10, TimeUnit.SECONDS)
                 }
@@ -61,6 +61,31 @@ class WearCacheSync(
             }
         }
 
+        /** Den gewählten Ort als eigenes DataItem senden, unabhängig davon, ob
+         *  es Zeiten zu schicken gibt. Gleicher Ort = gleiches DataItem, die Uhr
+         *  wird dann nicht geweckt. Ein Fehler ist folgenlos: jeder App-Start und
+         *  jeder Gebets-Alarm versucht es erneut. */
+        suspend fun pushPlace(context: Context, lat: Double, lng: Double, city: String, zone: String?) {
+            try {
+                val request = PutDataMapRequest.create(WearSyncContract.PATH_PLACE).apply {
+                    dataMap.putDouble(WearSyncContract.KEY_LAT, lat)
+                    dataMap.putDouble(WearSyncContract.KEY_LNG, lng)
+                    dataMap.putString(WearSyncContract.KEY_CITY, city)
+                    if (zone != null) dataMap.putString(WearSyncContract.KEY_ZONE, zone)
+                }.asPutDataRequest().setUrgent()
+                withContext(Dispatchers.IO) {
+                    Tasks.await(Wearable.getDataClient(context).putDataItem(request), 10, TimeUnit.SECONDS)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("WearCacheSync", "Ort nicht zur Uhr gesendet", e)
+            }
+        }
+
+        // `setUrgent` überall: ohne das darf das System ein DataItem bis zu
+        // 30 Minuten zurückhalten, und die Uhr zeigte so lange den alten Ort.
+        // Gesendet wird nur bei geändertem Inhalt, also selten.
         fun create(context: Context) = WearCacheSync(
             put = { schedule, lat, lng, city, updatedEpochMs, zone ->
                 val request = PutDataMapRequest.create(WearSyncContract.PATH).apply {
@@ -73,7 +98,7 @@ class WearCacheSync(
                     // der auf der Uhr wie ein echter Zeitstempel aussaehe.
                     if (updatedEpochMs != null) dataMap.putLong(WearSyncContract.KEY_UPDATED, updatedEpochMs)
                     if (zone != null) dataMap.putString(WearSyncContract.KEY_ZONE, zone)
-                }.asPutDataRequest()
+                }.asPutDataRequest().setUrgent()
                 withContext(Dispatchers.IO) {
                     Tasks.await(Wearable.getDataClient(context).putDataItem(request), 10, TimeUnit.SECONDS)
                 }

@@ -7,8 +7,11 @@ import android.widget.TextView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
@@ -31,6 +34,7 @@ class MainActivity : Activity() {
 
     private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     private val scope: CoroutineScope = MainScope()
+    private var watchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +70,27 @@ class MainActivity : Activity() {
         }
         findViewById<TextView>(R.id.modeLabel).setOnClickListener(toggleMode)
         findViewById<TextView>(R.id.heroTime).setOnClickListener(toggleMode)
+        // „Ort vom Telefon“: an = die Uhr folgt dem Telefon (Werkseinstellung),
+        // aus = sie behaelt den Ort, den sie gerade zeigt.
+        findViewById<TextView>(R.id.phonePlaceLabel).setOnClickListener {
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    try {
+                        if (WearSettings.followsPhone(applicationContext)) {
+                            WearSyncApplier.setFollowPhone(applicationContext, false)
+                        } else {
+                            launchFollowPhone(applicationContext)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("MainActivity", "Ort vom Telefon liess sich nicht umschalten", e)
+                    }
+                }
+                // Kein refresh() noetig: der Bildschirm haengt an den
+                // Einstellungen (siehe `onStart`).
+            }
+        }
         // Toggle the wrist vibration at prayer times; gives one sample buzz
         // when enabling so the strength is immediately judgeable.
         findViewById<TextView>(R.id.vibrateLabel).setOnClickListener {
@@ -146,6 +171,14 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         refresh()
+        // Wechselt der Ort am Telefon, waehrend die Uhr-App offen ist, zeigt
+        // der Bildschirm ihn sofort. Kein Abfragen: der DataStore meldet sich
+        // nur bei einer Aenderung, und nur solange der Bildschirm sichtbar ist.
+        watchJob = scope.launch {
+            merge(WearSettings.changes(applicationContext), WearOfficialCache.changes(applicationContext))
+                .catch { android.util.Log.w("MainActivity", "Aenderungen nicht lesbar", it) }
+                .collect { refresh() }
+        }
         // Nach Neuinstallation/Datenloeschung ist das DataItem des Handys
         // unveraendert, onDataChanged feuert nie — bestehenden Sync einmalig
         // nachholen und nur dann neu zeichnen. Danach (Sync vorhanden) ist der
@@ -210,6 +243,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStop() {
+        watchJob?.cancel()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
@@ -233,6 +271,7 @@ class MainActivity : Activity() {
         val heroTimeDesc: String,
         val city: String,
         val karaha: KarahaUi?,
+        val phonePlaceText: String,
         val modeText: String,
         val vibrateText: String,
         val calculationFillsGapsText: String,
@@ -247,6 +286,13 @@ class MainActivity : Activity() {
         val now = ZonedDateTime.now(zone)
 
         val settingsRows = SettingsRows(
+            phonePlaceText = getString(
+                when {
+                    !s.followPhone -> R.string.phone_place_off
+                    s.phonePlaceKnown -> R.string.phone_place_on
+                    else -> R.string.phone_place_waiting
+                },
+            ),
             modeText = if (s.showRemaining) getString(R.string.mode_remaining) else getString(R.string.mode_clock),
             vibrateText = if (s.vibrate) getString(R.string.vibrate_on) else getString(R.string.vibrate_off),
             calculationFillsGapsText = if (s.calculationFillsGaps) {
@@ -273,6 +319,7 @@ class MainActivity : Activity() {
                 city = s.city,
                 karaha = null,
                 rows = emptyList(),
+                phonePlaceText = settingsRows.phonePlaceText,
                 modeText = settingsRows.modeText,
                 vibrateText = settingsRows.vibrateText,
                 calculationFillsGapsText = settingsRows.calculationFillsGapsText,
@@ -336,6 +383,7 @@ class MainActivity : Activity() {
             heroTimeDesc = heroTimeDesc,
             city = if (offsets.isZero) s.city else getString(R.string.city_shifted, s.city),
             karaha = karahaUi,
+            phonePlaceText = settingsRows.phonePlaceText,
             modeText = settingsRows.modeText,
             vibrateText = settingsRows.vibrateText,
             calculationFillsGapsText = settingsRows.calculationFillsGapsText,
@@ -344,10 +392,11 @@ class MainActivity : Activity() {
         )
     }
 
-    /** Die vier Einstellungs-Zeilen unten im Screen — unabhaengig vom
+    /** Die fuenf Einstellungs-Zeilen unten im Screen — unabhaengig vom
      *  Leerfall immer gleich, deshalb einmal berechnet statt zweimal
      *  (Leerfall- und Normalfall-`return`) hingeschrieben. */
     private data class SettingsRows(
+        val phonePlaceText: String,
         val modeText: String,
         val vibrateText: String,
         val calculationFillsGapsText: String,
@@ -388,6 +437,10 @@ class MainActivity : Activity() {
             karahaLabel.visibility = View.VISIBLE
         }
 
+        findViewById<TextView>(R.id.phonePlaceLabel).apply {
+            text = state.phonePlaceText
+            contentDescription = getString(R.string.desc_toggle, state.phonePlaceText)
+        }
         findViewById<TextView>(R.id.modeLabel).apply {
             text = state.modeText
             contentDescription = getString(R.string.desc_toggle, state.modeText)

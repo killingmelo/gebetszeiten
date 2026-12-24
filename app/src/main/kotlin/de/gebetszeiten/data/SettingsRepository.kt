@@ -140,8 +140,9 @@ data class AppSettings(
      */
     val onboardingDone: Boolean = true,
     /** Ob die Ersteinrichtung eine NEUINSTALLATION vor sich hat (sonst einen
-     *  Bestandsnutzer). Entscheidet nur ueber den Wortlaut, nicht ueber
-     *  Verhalten — siehe `SettingsRepository.settings`. */
+     *  Bestandsnutzer). Entscheidet ueber den Wortlaut und, bis zum Abschluss
+     *  der Ersteinrichtung, ob der Ort zur Uhr geht ([placeIsChosen]) —
+     *  siehe `SettingsRepository.settings`. */
     val onboardingFresh: Boolean = true,
 ) {
     /**
@@ -270,6 +271,11 @@ data class AppSettings(
         )
     }
 }
+
+/** Hat der Nutzer den Ort selbst gewaehlt? Auf einer Neuinstallation steht
+ *  bis zum Abschluss der Ersteinrichtung der Werksort (Nuernberg) in den
+ *  Einstellungen; der darf nicht als „Ort des Telefons" auf die Uhr. */
+fun AppSettings.placeIsChosen(): Boolean = onboardingDone || !onboardingFresh
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -443,12 +449,12 @@ class SettingsRepository(private val context: Context) {
         // Neuinstallation. Danach ist er es nicht mehr — die Migrationen
         // unten schreiben ihre Merker.
         //
-        // Der Wert entscheidet AUSSCHLIESSLICH ueber den Wortlaut der
-        // Ersteinrichtung („So richtest du sie ein" gegen „Nichts hat sich
-        // geaendert — aber das hier gibt es"). Liegt er daneben, liest jemand
-        // einen leicht unpassenden Satz; es haengt kein Verhalten daran. Das
-        // ist der Grund, warum hier keine Paketmanager-Heuristik steht: sie
-        // waere Aufwand fuer eine Formulierung.
+        // Der Wert entscheidet ueber den Wortlaut der Ersteinrichtung („So
+        // richtest du sie ein" gegen „Nichts hat sich geaendert — aber das
+        // hier gibt es") und ueber [placeIsChosen]. Liegt er daneben, liest
+        // jemand einen leicht unpassenden Satz, oder die Uhr erfaehrt den Ort
+        // erst nach der Ersteinrichtung. Das ist der Grund, warum hier keine
+        // Paketmanager-Heuristik steht: sie waere den Aufwand nicht wert.
         val storeWasEmpty = prefs.asMap().isEmpty()
         if (prefs[Keys.ONBOARDING_DONE] == null && prefs[Keys.ONBOARDING_FRESH] == null) {
             context.dataStore.edit { it[Keys.ONBOARDING_FRESH] = storeWasEmpty }

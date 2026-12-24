@@ -171,6 +171,14 @@ fun launchWearRefresh(context: Context) {
     }
 }
 
+/** „Ort vom Telefon“ einschalten, im langlebigen [refreshScope]: das
+ *  Nachholen fragt die Play-Dienste (bis zu 10 s) und darf weder den
+ *  Haupt-Thread blockieren noch mit der Ortsauswahl enden. Der Bildschirm
+ *  zeichnet sich ueber [WearSettings.changes] selbst neu. */
+fun launchFollowPhone(context: Context) {
+    refreshScope.launch { WearSyncApplier.setFollowPhone(context, true) }
+}
+
 /**
  * Alles, was passieren muss, damit weder Kachel noch Komplikation auf einem
  * veralteten Stand einfrieren, nachdem sich etwas geaendert haben KANN, das

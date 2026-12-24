@@ -32,30 +32,29 @@ class SyncDecisionTest {
     }
 
     @Test
-    fun `Erst-Sync uebernimmt den Handy-Ort`() {
-        assertTrue(SyncDecision.shouldAdoptLocation(payload(), syncedLat = null, syncedLng = null))
+    fun `ab Werk folgt die Uhr dem Telefon`() {
+        assertTrue(SyncDecision.followsPhone(stored = null))
+        assertTrue(SyncDecision.followsPhone(stored = true))
+        assertFalse(SyncDecision.followsPhone(stored = false))
     }
 
     @Test
-    fun `gleicher Handy-Ort wie zuletzt - Uhr-Override bleibt`() {
-        assertFalse(SyncDecision.shouldAdoptLocation(payload(), syncedLat = 41.0082, syncedLng = 28.9784))
+    fun `der eigens geschickte Ort gilt immer`() {
+        assertTrue(SyncDecision.acceptsPlace(direct = true, directSeen = false))
+        assertTrue(SyncDecision.acceptsPlace(direct = true, directSeen = true))
     }
 
     @Test
-    fun `neuer Handy-Ort wird uebernommen (ausserhalb 1-km-Toleranz)`() {
-        assertTrue(SyncDecision.shouldAdoptLocation(payload(lat = 49.4521, lng = 11.0767), syncedLat = 41.0082, syncedLng = 28.9784))
+    fun `der Ort im Zeiten-Paket gilt nur bei aelterer Telefon-App`() {
+        assertTrue(SyncDecision.acceptsPlace(direct = false, directSeen = false))
+        // Sonst wuerfe das liegengebliebene Paket des vorigen Orts die Uhr zurueck.
+        assertFalse(SyncDecision.acceptsPlace(direct = false, directSeen = true))
     }
 
     @Test
-    fun `noch nie gesynct - bestehendes DataItem wird nachgeholt`() {
-        assertTrue(SyncDecision.shouldReplay(null, null))
-        assertTrue(SyncDecision.shouldReplay(41.0082, null))
-        assertTrue(SyncDecision.shouldReplay(null, 28.9784))
-    }
-
-    @Test
-    fun `bereits gesynct - kein Nachholen beim App-Start`() {
-        assertFalse(SyncDecision.shouldReplay(41.0082, 28.9784))
+    fun `Nachholen nur, solange der Telefon-Ort unbekannt ist`() {
+        assertTrue(SyncDecision.shouldReplay(null))
+        assertFalse(SyncDecision.shouldReplay(SyncDecision.PhonePlace(41.0082, 28.9784, "Istanbul")))
     }
 
     @Test fun `ein frischerer eigener Stand schlaegt den Sync`() {

@@ -9,6 +9,8 @@ import de.gebetszeiten.core.prayertimes.officialtimes.chooseTarget
 import de.gebetszeiten.core.prayertimes.officialtimes.daySourceOrder
 import de.gebetszeiten.core.prayertimes.officialtimes.stampMatches
 import de.gebetszeiten.data.AppSettings
+import de.gebetszeiten.data.SettingsRepository
+import de.gebetszeiten.data.placeIsChosen
 import de.gebetszeiten.official.BundledOfficialSource
 import de.gebetszeiten.official.OfficialTimesCache
 import de.gebetszeiten.official.OfficialTimesProvider
@@ -113,6 +115,12 @@ object PrayerProvider {
      *  Ort. Der Nutzer meint damit, was er vor sich sieht — nicht einen
      *  Favoriten am anderen Ende der Liste. */
     suspend fun refreshOfficial(context: Context, settings: AppSettings, force: Boolean = false) {
+        // Der Ort geht IMMER zur Uhr, auch wenn unten nichts abgerufen wird
+        // (Abruf aus, kein Netz). Frisch gelesen statt aus [settings]: hat der
+        // Nutzer inzwischen einen anderen Ort gewaehlt, darf ein aelterer
+        // Durchlauf den neuen auf der Uhr nicht wieder verdraengen.
+        val stored = SettingsRepository(context).current()
+        OfficialTimesProvider.syncPlaceToWear(context, stored)
         // War von Hand `!settings.useOnline || settings.useCalculated`
         // geschrieben - exakt `!canFetchOfficial()`, nur an einer fuenften
         // Stelle. Seit Aufgabe 15 bedeutet ein eingeschalteter Notausgang
@@ -228,7 +236,11 @@ object PrayerProvider {
         // `activeSchedule` aus dem Snapshot, ist es der Zeitpunkt DES
         // Abrufs, der diesen Snapshot brachte — genauso ehrlich.
         val activeUpdatedEpochMs = cache.updatedEpochMs(active.first, active.second)
-        OfficialTimesProvider.syncToWear(context, activeSchedule, settings, activeUpdatedEpochMs)
+        // `stored`, nicht `settings`: beim Abschluss der Ersteinrichtung kommt
+        // [settings] noch mit dem Merker von davor.
+        if (stored.placeIsChosen()) {
+            OfficialTimesProvider.syncToWear(context, activeSchedule, settings, activeUpdatedEpochMs)
+        }
     }
 
     /** Der Ortsname fuer [lat]/[lng] — das letzte Glied der ID-Aufloesung

@@ -38,7 +38,7 @@ FEATURES
 
 WEAR OS
 
-The watch shows the next prayer as a tile and as a complication. It takes the times from the paired phone and fetches them itself when needed. For that it has its own internet permission and no separate switch. Without a network it falls back on the same built-in tables.
+The watch shows the next prayer as a tile and as a complication. It follows the place set on the paired phone, or keeps its own if you prefer. It takes the times from the phone and fetches them itself when needed. For that it has its own internet permission and no separate switch. Without a network it falls back on the same built-in tables.
 
 NOTE
 

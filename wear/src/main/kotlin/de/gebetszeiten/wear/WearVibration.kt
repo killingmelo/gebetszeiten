@@ -105,6 +105,11 @@ class WearAlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 notifyWearOfficialRefreshed(context)
+                // Nach Update oder Neustart den Telefon-Ort nachholen, solange
+                // er unbekannt ist: kam sein DataItem noch zur alten Uhr-App,
+                // meldet es sich nicht noch einmal, und wer nur Kachel oder
+                // Komplikation nutzt, oeffnet die App nie.
+                if (intent.action != WearVibration.ACTION_VIBRATE) WearSyncApplier.replayExisting(context)
             } finally {
                 pending.finish()
             }

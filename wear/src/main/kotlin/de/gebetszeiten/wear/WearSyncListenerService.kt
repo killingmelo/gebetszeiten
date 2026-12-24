@@ -28,6 +28,14 @@ class WearSyncListenerService : WearableListenerService() {
                 }
                 continue
             }
+            if (event.dataItem.uri.path == WearSyncContract.PATH_PLACE) {
+                try {
+                    runBlocking { WearSyncApplier.applyPlace(applicationContext, event.dataItem) }
+                } catch (e: Exception) {
+                    android.util.Log.w("WearSyncListener", "Ort liess sich nicht verarbeiten", e)
+                }
+                continue
+            }
             if (event.dataItem.uri.path != WearSyncContract.PATH) continue
             val payload = WearSyncApplier.payloadOf(event.dataItem) ?: continue
             // Zweites Netz (Fix-Runde 4, Important 2): [WearSyncApplier.apply]

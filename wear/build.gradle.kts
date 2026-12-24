@@ -42,8 +42,8 @@ android {
         // fuehrt (1015 = 0.1.15, 1016 = 0.1.16). Zwei Artefakte mit
         // demselben Namen und verschiedenen Codes waeren in der
         // Bibliothek spaeter nicht mehr auseinanderzuhalten.
-        versionCode = 1020
-        versionName = "0.1.20"
+        versionCode = 1021
+        versionName = "0.1.21"
     }
 
     signingConfigs {
@@ -58,6 +58,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Wie am Telefon: Telefon und Uhr gleichen sich nur unter GLEICHER
+            // Kennung und Signatur ab. Ohne diese Endung sah die Testfassung
+            // der Uhr die Testfassung des Telefons nie.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(

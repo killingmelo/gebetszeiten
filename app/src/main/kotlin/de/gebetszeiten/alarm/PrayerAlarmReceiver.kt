@@ -44,6 +44,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                             context,
                             upcoming,
                             settings.reminderLeadMinutes,
+                            settings.city,
                             settings.reminderStyle,
                         )
                     }
@@ -69,6 +70,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         // Der aktive Ort aus `settings` — nicht das Abrufziel
                         // von `refreshOfficial`, das ein anderer sein kann.
                         photo = de.gebetszeiten.notify.ongoingPhotoAt(context, settings, zone, now),
+                        place = settings.city,
                         offsets = settings.timeOffsets,
                         look = settings.liveLook(),
                     )
@@ -119,6 +121,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         PrayerNotifier.notifyPrayer(
                             context,
                             active,
+                            settings.city,
                             nextPrayer,
                             entryClearAtMillis(
                                 nowMillis = now.toInstant().toEpochMilli(),
@@ -146,6 +149,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     // (`refreshOfficial`) frischt seit Task 6 unter Umstaenden
                     // einen ANDEREN Ort auf — der gehoert nicht hierher.
                     photo = de.gebetszeiten.notify.ongoingPhotoAt(context, settings, zone, now),
+                    place = settings.city,
                     offsets = settings.timeOffsets,
                     look = settings.liveLook(),
                 )

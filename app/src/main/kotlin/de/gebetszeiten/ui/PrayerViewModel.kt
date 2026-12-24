@@ -150,6 +150,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 // nach einem Ortswechsel also sofort der neue, passend zu den
                 // Zeiten daneben.
                 photo = photo,
+                place = value.city,
                 offsets = value.timeOffsets,
                 look = value.liveLook(),
             )

@@ -1,0 +1,2 @@
+• The watch now follows the place set on the phone: choose a different place here and the watch switches with it.
+• The chosen place now appears on the lock screen, in the permanent display and in reminders, so you can check while travelling whether you have already updated it.

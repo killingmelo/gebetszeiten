@@ -1,0 +1,2 @@
+• Die Uhr übernimmt den Ort des Telefons jetzt von selbst. Wer an der Uhr einen eigenen Ort will, tippt auf den Ortsnamen und wählt ihn aus der Liste, oder schaltet „Ort vom Telefon“ aus.
+• Hattest du an der Uhr schon einen eigenen Ort, folgt sie nach dem Update zuerst dem Telefon.

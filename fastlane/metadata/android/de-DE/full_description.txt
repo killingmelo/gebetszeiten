@@ -38,7 +38,7 @@ FUNKTIONEN
 
 WEAR OS
 
-Die Uhr zeigt das nächste Gebet als Kachel und als Komplikation. Sie übernimmt die Zeiten vom gekoppelten Telefon und holt sie, wenn nötig, selbst. Dafür hat sie eine eigene Internet-Berechtigung und keinen eigenen Schalter. Ohne Netz greift sie auf dieselben eingebauten Tabellen zurück.
+Die Uhr zeigt das nächste Gebet als Kachel und als Komplikation. Sie folgt dem Ort des gekoppelten Telefons, auf Wunsch hat sie einen eigenen. Die Zeiten übernimmt sie vom Telefon und holt sie, wenn nötig, selbst. Dafür hat sie eine eigene Internet-Berechtigung und keinen eigenen Schalter. Ohne Netz greift sie auf dieselben eingebauten Tabellen zurück.
 
 SUCHWÖRTER
 

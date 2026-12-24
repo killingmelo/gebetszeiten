@@ -287,6 +287,8 @@ object PrayerNotifier {
         // kennt den Zawāl). Ohne Vorgabewert, damit kein Aufrufer es vergisst;
         // null nur ohne Tageszeiten.
         photo: de.gebetszeiten.prayer.PhotoKey?,
+        // Der gewählte Ort. Ohne Vorgabewert, damit kein Aufrufer ihn vergisst.
+        place: String,
         // Verschiebung des Nutzers: die Uhrzeit trägt dann ihr Vorzeichen („12:09 (+5)“).
         offsets: de.gebetszeiten.core.prayertimes.TimeOffsets = de.gebetszeiten.core.prayertimes.TimeOffsets.NONE,
         // Wahl des Nutzers für Statusleiste, Sperrbildschirm und Pille.
@@ -344,6 +346,7 @@ object PrayerNotifier {
             activeLine = sinceLine,
             untilLine = untilLine,
             karahaText = karahaLine?.text,
+            placeLine = place,
         )
         val mode = anzeige.mode
         val texts = anzeige.texts
@@ -385,7 +388,7 @@ object PrayerNotifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(texts.bigText))
             // Kein Untertitel (`setSubText`): manche Hersteller setzen ihn in
             // die Titelzeile, und dort kuerzte der Ort die Restzeit
-            // („Noch 50+ Min bis…  Istanbul").
+            // („Noch 50+ Min bis…  Istanbul"). Der Ort steht in der Inhaltszeile.
             .setContentIntent(contentIntent(context))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -427,12 +430,13 @@ object PrayerNotifier {
         context: Context,
         next: NextPrayer,
         leadMinutes: Int,
+        place: String,
         style: String = de.gebetszeiten.data.AppSettings.STYLE_SILENT,
     ) {
         if (!canPost(context)) return
         ensureChannel(context)
         val untilPrayer = next.time.toInstant().toEpochMilli() - System.currentTimeMillis()
-        val text = context.getString(R.string.pre_reminder_text, next.time.format(timeFormat))
+        val text = lineWithPlace(context.getString(R.string.pre_reminder_text, next.time.format(timeFormat)), place)
         val notification = NotificationCompat.Builder(context, styleChannel(style))
             .prayerLook(context, next.prayer, text)
             .setContentTitle(
@@ -465,6 +469,7 @@ object PrayerNotifier {
     fun notifyPrayer(
         context: Context,
         prayer: NextPrayer,
+        place: String,
         next: NextPrayer? = null,
         clearAtMillis: Long? = null,
         style: String = de.gebetszeiten.data.AppSettings.STYLE_SILENT,
@@ -477,13 +482,14 @@ object PrayerNotifier {
             context.getString(prayer.prayer.labelRes()),
             prayer.time.format(timeFormat),
         )
-        val text = next?.let {
+        val nextLine = next?.let {
             context.getString(
                 R.string.notification_next_line,
                 context.getString(it.prayer.labelRes()),
                 it.time.format(timeFormat),
             )
         }
+        val text = lineWithPlace(nextLine, place)
         val virtue = if (showVirtue) virtueFor(prayer.prayer, prayer.time.toLocalDate()) else null
         // Aufgeklappt zeigt BigPicture nur die Zusammenfassung, hoechstens zwei
         // Zeilen. Mit dem Wert-Satz steht er allein dort (die Zeile zum

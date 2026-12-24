@@ -38,23 +38,33 @@ class CityPickerActivity : Activity() {
             },
         )
 
+        fun addRow(label: String, selected: Boolean, onClick: () -> Unit) = list.addView(
+            TextView(this).apply {
+                text = label
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setPadding(dp(6), dp(10), dp(6), dp(10))
+                if (selected) {
+                    setTextColor(ContextCompat.getColor(context, R.color.wear_accent))
+                    setTypeface(typeface, Typeface.BOLD)
+                } else {
+                    setTextColor(ContextCompat.getColor(context, R.color.wear_text))
+                }
+                setOnClickListener { onClick() }
+            },
+        )
+
         val current = runBlocking { WearSettings.city(applicationContext) }
+        val follows = runBlocking { WearSettings.followsPhone(applicationContext) }
+        val phoneCity = runBlocking { WearSettings.phonePlace(applicationContext) }?.city
+        // Erste Zeile: dem Telefon folgen (Werkseinstellung). Jede Stadt
+        // darunter ist eine eigene Wahl der Uhr und schaltet das ab.
+        addRow(
+            if (phoneCity == null) getString(R.string.pick_phone) else getString(R.string.pick_phone_city, phoneCity),
+            selected = follows,
+        ) { followPhone() }
         WearCities.all.forEach { city ->
-            list.addView(
-                TextView(this).apply {
-                    text = city.name
-                    textSize = 16f
-                    gravity = Gravity.CENTER
-                    setPadding(dp(6), dp(10), dp(6), dp(10))
-                    if (city.name == current) {
-                        setTextColor(ContextCompat.getColor(context, R.color.wear_accent))
-                        setTypeface(typeface, Typeface.BOLD)
-                    } else {
-                        setTextColor(ContextCompat.getColor(context, R.color.wear_text))
-                    }
-                    setOnClickListener { pick(city) }
-                },
-            )
+            addRow(city.name, selected = !follows && city.name == current) { pick(city) }
         }
 
         setContentView(
@@ -66,8 +76,13 @@ class CityPickerActivity : Activity() {
         )
     }
 
+    private fun followPhone() {
+        launchFollowPhone(applicationContext)
+        finish()
+    }
+
     private fun pick(city: WearCity) {
-        runBlocking { WearSettings.save(applicationContext, city.name, city.latitude, city.longitude, city.zone) }
+        runBlocking { WearSettings.saveOwnPlace(applicationContext, city) }
         // New location = new times: re-arm the vibration chain.
         runBlocking { WearVibration.reschedule(applicationContext) }
         // One-off refresh so tile and complication show the new location
