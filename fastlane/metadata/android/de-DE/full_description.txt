@@ -34,7 +34,7 @@ FUNKTIONEN
 * Islamisches Datum, einstellbare Schriftgröße, hoher Kontrast, Nachtansicht in reinem Schwarz
 * Stille Erinnerungen je Gebet; Ton und Vibration nur, wenn du sie einschaltest
 * Aḏān zur Gebetszeit, wenn gewünscht: je Gebet wählbar, eigener Aḏān für Faǧr, eigene Aufnahme möglich
-* Widgets für Start- und Sperrbildschirm: sechs Farbthemen, vier Aufbauten, Deckkraft, Restzeit und Inhalte für jedes Widget einzeln
+* Widgets für Start- und Sperrbildschirm: sechs Farbthemen, fünf Aufbauten mit Tafel, Deckkraft, Restzeit und Inhalte für jedes Widget einzeln
 
 WEAR OS
 

@@ -12,6 +12,7 @@ import de.gebetszeiten.core.prayertimes.Prayer
 import de.gebetszeiten.data.SettingsRepository
 import de.gebetszeiten.notify.PrayerNotifier
 import de.gebetszeiten.notify.entryClearAtMillis
+import de.gebetszeiten.notify.refreshOngoing
 import de.gebetszeiten.prayer.PrayerProvider
 import de.gebetszeiten.widget.NextPrayerWidget
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 val zone = settings.zone()
                 val now = ZonedDateTime.now(zone)
 
-                if (intent.action == PrayerAlarmScheduler.ACTION_PRE_REMINDER) {
+                val transitionAt = intent.getLongExtra(PrayerAlarmScheduler.EXTRA_TRANSITION_AT, 0L).takeIf { it > 0L }
+                val work = alarmWork(intent.action, transitionAt, now.toInstant().toEpochMilli())
+
+                if (work == AlarmWork.PRE) {
                     // Heads-up before the prayer; the transition chain stays untouched.
                     // Keine Zeiten unter den aktuellen Einstellungen: keine Erinnerung.
                     val upcoming = PrayerProvider.nextPrayer(context, settings, zone, now) ?: return@launch
@@ -51,34 +55,23 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                if (intent.action == PrayerAlarmScheduler.ACTION_DISPLAY_STEP) {
+                if (work == AlarmWork.REDRAW) {
+                    // Wischt der Nutzer die Anzeige weg, meldet das System das
+                    // auch. Vor dem Gebet bleibt sie dann weg, bis der nächste
+                    // Wecker sie ohnehin neu schreibt.
+                    if (intent.action == PrayerAlarmScheduler.ACTION_DISPLAY_EXPIRED) return@launch
                     // Display boundary (remaining-time step or karaha window):
                     // redraw widget + persistent line, chain the next one.
-                    val stepActive = PrayerProvider.currentlyActive(context, settings, zone, now)
-                        ?.takeIf { it.prayer != Prayer.SUNRISE }
-                    val stepNext = PrayerProvider.nextPrayer(context, settings, zone, now)
-                    PrayerNotifier.updateOngoing(
-                        context,
-                        stepNext,
-                        settings.persistentNotification,
-                        settings.countdownMode != de.gebetszeiten.data.AppSettings.COUNTDOWN_OFF,
-                        stepActive,
-                        replacesEntry = false, // step ticks never clear the entry alert
-                        activeUntil = PrayerProvider.activeUntil(context, settings, zone, now, stepActive),
-                        exact = settings.countdownMode == de.gebetszeiten.data.AppSettings.PRECISION_EXACT,
-                        karahaLine = de.gebetszeiten.prayer.KarahaDisplay.line(context, settings, zone, now),
-                        // Der aktive Ort aus `settings` — nicht das Abrufziel
-                        // von `refreshOfficial`, das ein anderer sein kann.
-                        photo = de.gebetszeiten.notify.ongoingPhotoAt(context, settings, zone, now),
-                        place = settings.city,
-                        offsets = settings.timeOffsets,
-                        look = settings.liveLook(),
-                    )
+                    // Step ticks never clear the entry alert.
+                    val stepNext = refreshOngoing(context, settings, zone, now, replacesEntry = false)
                     PrayerNotifier.updatePauseNotice(context, hasTimes = stepNext != null)
                     NextPrayerWidget.refreshAll(context)
                     PrayerAlarmScheduler.scheduleNext(context, settings, zone)
                     return@launch
                 }
+
+                // Zwei Wecker zum selben Übergang: nur der erste meldet.
+                val first = transitionGuard.claim(transitionAt)
 
                 val active = PrayerProvider.currentlyActive(context, settings, zone, now)
                     ?.takeIf { it.prayer != Prayer.SUNRISE }
@@ -91,7 +84,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 // Aḏān: dieselbe Weckkette, kein eigener Planer. Er haengt am
                 // Eintritt des Gebets und ist unabhaengig davon, ob fuer das
                 // Gebet eine Meldung gewaehlt ist.
-                val adhanPlays = active != null && adhanDue(
+                val adhanPlays = first && active != null && adhanDue(
                     prayerStartMillis = active.time.toInstant().toEpochMilli(),
                     nowMillis = now.toInstant().toEpochMilli(),
                 ) && adhanPlan(settings.adhan, active.prayer.name)?.let { plan ->
@@ -100,7 +93,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 // Laeuft der Aḏān, bleibt die Meldung still, statt ueber ihn zu klingeln.
                 val entryStyle = entryStyleWithAdhan(settings.reminderStyle, adhanPlays)
                 val styleSilent = entryStyle == de.gebetszeiten.data.AppSettings.STYLE_SILENT
-                if (active != null && active.prayer.name in settings.reminders &&
+                if (first && active != null && active.prayer.name in settings.reminders &&
                     (!settings.persistentNotification || !styleSilent)
                 ) {
                     // Next transition (may be sunrise) ends this notification;
@@ -131,27 +124,14 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                             ),
                             entryStyle,
                             showVirtue = settings.showPrayerVirtue,
+                            countdown = settings.countdownMode != de.gebetszeiten.data.AppSettings.COUNTDOWN_OFF,
                         )
                     }
                 }
-                val transitionNext = PrayerProvider.nextPrayer(context, settings, zone, now)
-                PrayerNotifier.updateOngoing(
-                    context,
-                    transitionNext,
-                    settings.persistentNotification,
-                    settings.countdownMode != de.gebetszeiten.data.AppSettings.COUNTDOWN_OFF,
-                    active,
-                    replacesEntry = styleSilent,
-                    activeUntil = PrayerProvider.activeUntil(context, settings, zone, now, active),
-                    exact = settings.countdownMode == de.gebetszeiten.data.AppSettings.PRECISION_EXACT,
-                    karahaLine = de.gebetszeiten.prayer.KarahaDisplay.line(context, settings, zone, now),
-                    // Der aktive Ort aus `settings`. Der Abruf weiter unten
-                    // (`refreshOfficial`) frischt seit Task 6 unter Umstaenden
-                    // einen ANDEREN Ort auf — der gehoert nicht hierher.
-                    photo = de.gebetszeiten.notify.ongoingPhotoAt(context, settings, zone, now),
-                    place = settings.city,
-                    offsets = settings.timeOffsets,
-                    look = settings.liveLook(),
+                val transitionNext = refreshOngoing(
+                    context, settings, zone, now,
+                    // Der zweite Wecker nimmt die Meldung des ersten nicht weg.
+                    replacesEntry = first && styleSilent,
                 )
                 PrayerNotifier.updatePauseNotice(context, hasTimes = transitionNext != null)
                 NextPrayerWidget.refreshAll(context)
@@ -167,5 +147,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    private companion object {
+        val transitionGuard = TransitionGuard()
     }
 }

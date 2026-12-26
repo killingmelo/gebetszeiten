@@ -29,7 +29,8 @@ vollständig **offline** berechnet.
 - **Hijri-Datum**, einstellbare **Schriftgröße** und **hoher Kontrast**.
 - **Stille Erinnerungen** pro Gebet (an/aus je Gebet), kein Ton/keine Vibration
   als Standard.
-- **Homescreen-Widget** (nächstes Gebet, optional akkufreier System-Countdown).
+- **Homescreen-Widgets** in fünf Größen und fünf Aufbauten, darunter eine Tafel mit allen Zeiten;
+  gestaltet und als Vorschau gezeigt in der App (optional akkufreier System-Countdown).
 - **Wear OS**: App-Screen, Tile und Complication zeigen statisch das nächste
   Gebet; das System hält sie ohne App-Wakeups aktuell.
 - **Optional online** (Flavor `online`): exakte offizielle Diyanet-Zeiten über

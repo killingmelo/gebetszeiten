@@ -703,7 +703,7 @@ internal fun LocationSettings(
             // Ein Regler statt vier: Widget, Sperrbildschirm und Symbol folgen
             // ihm gemeinsam. Die App zeigt die Restzeit immer.
             CountdownModeSelector(stringResource(R.string.settings_remaining_all), settings.countdownMode) {
-                commit { copy(countdownMode = it) }
+                commit { withCountdownMode(it) }
             }
             // Die Daueranzeige steht hier und nicht mehr unter
             // „Erinnerungen": sie ist keine Erinnerung an ein einzelnes
@@ -720,6 +720,21 @@ internal fun LocationSettings(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (settings.persistentNotification) {
+                if (settings.lockScreenVisible) LockScreenPreview(settings)
+                // Hält das Telefon die Wecker auf, kommt die Anzeige zu spät:
+                // die Freigabe gehört deshalb hierher und nicht ans Ende.
+                BatteryOptimizationCard()
+            } else {
+                Text(
+                    stringResource(R.string.settings_lockscreen_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = { commit { copy(persistentNotification = true, lockScreenVisible = true) } }) {
+                    Text(stringResource(R.string.settings_lockscreen_enable))
+                }
+            }
             // Wo und wie die Restzeit erscheint (seit 0.5.1): jede Fläche
             // einzeln, dazu Text und Symbol der Live-Pille.
             LiveDisplayOptions(settings) { change -> commit(change) }
@@ -728,17 +743,6 @@ internal fun LocationSettings(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Der Hinweis, der mit den vier alten Reglern verschwand: er
-            // erklaert, warum "Stufen" auf dem Sperrbildschirm nichts
-            // bewirkt, solange die dauerhafte Anzeige aus ist. Nur zeigen,
-            // wenn die Lage tatsaechlich eintritt — sonst ist es Laerm.
-            if (settings.countdownMode != AppSettings.COUNTDOWN_OFF && !settings.persistentNotification) {
-                Text(
-                    stringResource(R.string.settings_lockscreen_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             Text(
                 stringResource(R.string.settings_wear_hint),
                 style = MaterialTheme.typography.bodyMedium,
@@ -852,6 +856,15 @@ internal fun LocationSettings(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+        }
+
+        SettingsSection(stringResource(R.string.settings_section_widget)) {
+            WidgetEntry()
+            Text(
+                stringResource(R.string.settings_widget_defaults),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Text(
                 stringResource(R.string.settings_widget_theme),
                 style = MaterialTheme.typography.bodyLarge,
@@ -909,7 +922,7 @@ internal fun LocationSettings(
             )
         }
 
-        BatteryOptimizationCard()
+        if (!settings.persistentNotification) BatteryOptimizationCard()
 
         AboutSection()
     }
@@ -1192,6 +1205,18 @@ private fun LiveDisplayOptions(settings: AppSettings, commit: (AppSettings.() ->
     ToggleRow(stringResource(R.string.settings_lock_screen), settings.lockScreenVisible) {
         commit { copy(lockScreenVisible = it) }
     }
+    ToggleRow(stringResource(R.string.settings_ongoing_active), settings.ongoingActive) {
+        commit { copy(ongoingActive = it) }
+    }
+    ToggleRow(stringResource(R.string.settings_ongoing_place), settings.ongoingPlace) {
+        commit { copy(ongoingPlace = it) }
+    }
+    ToggleRow(stringResource(R.string.settings_ongoing_photo), settings.ongoingPhoto) {
+        commit { copy(ongoingPhoto = it) }
+    }
+    ToggleRow(stringResource(R.string.settings_ongoing_day), settings.ongoingDay) {
+        commit { copy(ongoingDay = it) }
+    }
     ToggleRow(stringResource(R.string.settings_live_status_bar), settings.liveStatusBar) {
         commit { copy(liveStatusBar = it) }
     }
@@ -1240,6 +1265,38 @@ private fun LiveDisplayOptions(settings: AppSettings, commit: (AppSettings.() ->
         Text(stringResource(R.string.settings_pill_double_hint), style = hint, color = hintColor)
     }
     Text(stringResource(R.string.settings_pill_system_hint), style = hint, color = hintColor)
+}
+
+/** Ein Widget gestalten und ablegen; darunter die vorhandenen zum Bearbeiten. */
+@Composable
+private fun WidgetEntry() {
+    val context = LocalContext.current
+    Text(
+        stringResource(R.string.widget_design_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Button(onClick = { context.startActivity(de.gebetszeiten.widget.WidgetConfigActivity.designIntent(context)) }) {
+        Text(stringResource(R.string.widget_design_open))
+    }
+    var placed by remember { mutableStateOf(emptyList<Pair<Int, de.gebetszeiten.widget.WidgetFormat>>()) }
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(Unit) {
+        // Nach dem Gestalten oder Ablegen neu lesen.
+        lifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            placed = de.gebetszeiten.widget.NextPrayerWidget.placed(context)
+        }
+    }
+    if (placed.isEmpty()) return
+    Text(stringResource(R.string.widget_list_title), style = MaterialTheme.typography.bodyLarge)
+    placed.forEachIndexed { index, (id, format) ->
+        OutlinedButton(onClick = {
+            context.startActivity(de.gebetszeiten.widget.WidgetConfigActivity.intentFor(context, id))
+        }) {
+            val name = stringResource(format.labelRes)
+            Text(stringResource(R.string.widget_list_entry, if (placed.size > 1) "${index + 1}. $name" else name))
+        }
+    }
 }
 
 /** Beispiel der Pille mit der aktuellen Wahl (40 Minuten bis ʿAṣr). */

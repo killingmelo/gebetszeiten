@@ -34,7 +34,7 @@ FEATURES
 * Hijri date, adjustable text size, high contrast, night view in pure black
 * Silent reminders per prayer; sound and vibration only if you switch them on
 * Aḏān at prayer time, if you want it: per prayer, its own Aḏān for Faǧr, your own recording possible
-* Widgets for home and lock screen: six colour themes, four layouts, opacity, time left and contents for each widget separately
+* Widgets for home and lock screen: six colour themes, five layouts with a board, opacity, time left and contents for each widget separately
 
 WEAR OS
 

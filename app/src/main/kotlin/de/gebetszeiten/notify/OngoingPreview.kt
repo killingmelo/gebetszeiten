@@ -39,6 +39,8 @@ internal fun ongoingPreviewRows(
     activeLine: String? = null,
     karahaText: String? = null,
     placeLine: String? = null,
+    untilLine: String? = null,
+    dayText: String? = null,
 ): List<OngoingPreviewRow> = listOf(
     AppSettings.COUNTDOWN_OFF to false,
     AppSettings.PRECISION_STEPS to false,
@@ -54,6 +56,8 @@ internal fun ongoingPreviewRows(
         activeLine = activeLine,
         karahaText = karahaText,
         placeLine = placeLine,
+        untilLine = untilLine,
+        dayText = dayText,
     )
     OngoingPreviewRow(
         mode = mode,

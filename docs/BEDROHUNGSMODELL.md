@@ -25,6 +25,9 @@ Es gibt keine Konten, keinen eigenen Server, keine Analyse, keine Werbung und ke
   Widget-Einstellung, auf der Uhr Kachel, Komplikation (beide mit System-Berechtigung) und der
   Empfänger für den Abgleich. Empfänger für Alarme und Neustart sowie der Aḏān-Dienst sind
   `exported="false"` (`app/src/main/AndroidManifest.xml`, `wear/src/main/AndroidManifest.xml`).
+- **Ein veränderlicher `PendingIntent`:** `WidgetPin.kt`, weil der Startbildschirm beim Ablegen die
+  Kennung des neuen Widgets einträgt. Er nennt den eigenen, nicht exportierten `WidgetPinReceiver`
+  fest; dort ändert er nur das Aussehen dieses Widgets.
 - **Einstellungen gehen nicht in die Sicherung:** `res/xml/backup_rules.xml` und
   `data_extraction_rules.xml` in `app` und `wear`.
 

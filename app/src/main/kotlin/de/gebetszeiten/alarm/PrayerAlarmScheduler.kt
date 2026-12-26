@@ -26,6 +26,12 @@ object PrayerAlarmScheduler {
     const val ACTION_PRE_REMINDER = "de.gebetszeiten.action.PRE_REMINDER"
     const val ACTION_DISPLAY_STEP = "de.gebetszeiten.action.DISPLAY_STEP"
 
+    /** Die Daueranzeige ist nach ihrem Gebet abgelaufen, siehe `ONGOING_GRACE_MILLIS`. */
+    const val ACTION_DISPLAY_EXPIRED = "de.gebetszeiten.action.DISPLAY_EXPIRED"
+
+    /** Epoch-Millis des Übergangs, zu dem ein Wecker gehört, siehe [alarmWork]. */
+    const val EXTRA_TRANSITION_AT = "transition_at"
+
     /**
      * Fragt alles ab, was die Entscheidung braucht ([alarmPlan] — reine
      * Funktion, kein `Context`), und setzt danach nur noch um, was der Plan
@@ -65,9 +71,9 @@ object PrayerAlarmScheduler {
             nowMillis = nowMillis,
         )
 
-        applyAlarm(alarmManager, plan.prayerAtMillis, pendingIntent(context, REQUEST_CODE, ACTION_PRAYER))
+        applyAlarm(alarmManager, plan.prayerAtMillis, pendingIntent(context, REQUEST_CODE, ACTION_PRAYER, plan.prayerAtMillis))
         applyAlarm(alarmManager, plan.preReminderAtMillis, pendingIntent(context, PRE_REQUEST_CODE, ACTION_PRE_REMINDER))
-        applyAlarm(alarmManager, plan.displayStepAtMillis, pendingIntent(context, DISPLAY_REQUEST_CODE, ACTION_DISPLAY_STEP))
+        applyAlarm(alarmManager, plan.displayStepAtMillis, pendingIntent(context, DISPLAY_REQUEST_CODE, ACTION_DISPLAY_STEP, plan.prayerAtMillis))
     }
 
     /**
@@ -191,6 +197,12 @@ object PrayerAlarmScheduler {
             }
         }
 
+        // Ein Widget mit Datum oder Tagesplan braucht den neuen Tag: ein
+        // Weckvorgang je Nacht, nur solange so ein Widget liegt.
+        if (settings.widgetMidnightAlarm) {
+            boundaries += now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + BOUNDARY_SETTLE_MS
+        }
+
         // Titelwechsel des Widgets ohne Gebetsbeginn (Ḍuḥā, Zawāl): nur ohne
         // Karāha-Anzeige und nur mit liegendem Widget, siehe
         // [widgetTitleBoundaries]. Die Glance-Abfrage laeuft nur, wenn die
@@ -231,11 +243,17 @@ object PrayerAlarmScheduler {
         return boundaries
     }
 
-    private fun pendingIntent(context: Context, requestCode: Int, action: String): PendingIntent =
+    private fun pendingIntent(
+        context: Context,
+        requestCode: Int,
+        action: String,
+        transitionAtMillis: Long? = null,
+    ): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, PrayerAlarmReceiver::class.java).setAction(action),
+            Intent(context, PrayerAlarmReceiver::class.java).setAction(action)
+                .apply { transitionAtMillis?.let { putExtra(EXTRA_TRANSITION_AT, it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

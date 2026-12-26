@@ -20,6 +20,9 @@ package de.gebetszeiten.notify
  * des Nutzers, 24.12.2026). Kein Untertitel (`setSubText`): der verdraengte auf
  * manchen Geraeten die Restzeit aus der Titelzeile.
  *
+ * [dayText] sind auf Wunsch alle Zeiten des Tages; sie stehen zuletzt, damit
+ * eine gekuerzte Anzeige zuerst auf sie verzichtet.
+ *
  * Leere Bausteine werden uebersprungen, statt eine leere Zeile zu erzeugen.
  */
 internal fun ongoingBigText(
@@ -28,7 +31,8 @@ internal fun ongoingBigText(
     untilLine: String? = null,
     karahaText: String? = null,
     placeLine: String? = null,
-): String = listOfNotNull(timeLine, placeLine, activeLine, untilLine, karahaText)
+    dayText: String? = null,
+): String = listOfNotNull(timeLine, placeLine, activeLine, untilLine, karahaText, dayText)
     .filter { it.isNotBlank() }
     .joinToString("\n")
 
@@ -104,6 +108,7 @@ internal fun ongoingTexts(
     untilLine: String? = null,
     karahaText: String? = null,
     placeLine: String? = null,
+    dayText: String? = null,
 ): OngoingTexts {
     val steps = mode == OngoingMode.STEPS
     // Wort fuer Wort die eingeklappte Zeile von vorher — einschliesslich
@@ -126,7 +131,7 @@ internal fun ongoingTexts(
     return OngoingTexts(
         title = if (steps) titleWithStep else titleWithTime,
         contentText = if (collapsed.isEmpty()) null else collapsed.joinToString(" · "),
-        bigText = ongoingBigText(timeLine, activeLine, untilLine, karahaText, place),
+        bigText = ongoingBigText(timeLine, activeLine, untilLine, karahaText, place, dayText),
     )
 }
 
@@ -184,6 +189,7 @@ internal fun ongoing(
     untilLine: String? = null,
     karahaText: String? = null,
     placeLine: String? = null,
+    dayText: String? = null,
 ): Ongoing {
     // Im EXACT-Modus gibt es keine Stufe: den Text zeichnet dort der
     // Systemzaehler. Das Symbol dagegen folgt in BEIDEN Modi derselben
@@ -206,6 +212,7 @@ internal fun ongoing(
             untilLine = untilLine,
             karahaText = karahaText,
             placeLine = placeLine,
+            dayText = dayText,
         ),
     )
 }

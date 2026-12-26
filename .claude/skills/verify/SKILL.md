@@ -39,8 +39,8 @@ bash gradlew :app:assembleOnlineDebug
 ```
 
 `online` ist die veröffentlichte Variante, `offline` hat kein Internetrecht. Beide müssen grün sein.
-Stand 24.12.2026: Tests core 215, net-diyanet-core 61, desktop 100, net-diyanet 10, app 702 online und
-694 offline, Uhr je 47; Lint 0 Fehler, 29 Warnungen. Weniger Tests oder mehr Warnungen erklären.
+Stand 26.12.2026: Tests core 215, net-diyanet-core 61, desktop 100, net-diyanet 10, app 731 online und
+723 offline, Uhr je 47; Lint 0 Fehler, 45 Warnungen (16 davon: vier API-Hinweise je neuer Widget-Größe). Weniger Tests oder mehr Warnungen erklären.
 Je Aufgabe 19 bis 99 Sekunden (Windows, gefüllter Gradle-Cache).
 Symbole: `python tools/app-icon/build_app_icon.py --check` (braucht Pillow), `python tools/notification-icons/build_icons.py --check`.
 

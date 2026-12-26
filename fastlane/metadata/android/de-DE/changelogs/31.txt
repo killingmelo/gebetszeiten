@@ -1,2 +1,4 @@
-• Die Uhr folgt jetzt dem Ort des Telefons: Stellst du hier einen anderen Ort ein, stellt sich die Uhr gleich mit um.
-• Der gewählte Ort steht jetzt auf dem Sperrbildschirm, in der dauerhaften Anzeige und in den Erinnerungen. So siehst du auf Reisen, ob du ihn schon umgestellt hast.
+• Widgets gestaltest du in der App und siehst sie, bevor sie liegen: fünf Größen, eine Tafel mit allen Zeiten, Datum, Schriftgröße und was ein Tipp tut.
+• Der Sperrbildschirm springt zum nächsten Gebet weiter, auch wenn das Telefon den Wecker aufhält. Du wählst, ob dort Ort, laufendes Gebet, Tagesbild und alle Zeiten des Tages stehen.
+• Die Uhr folgt dem Ort des Telefons.
+• Der gewählte Ort steht auf dem Sperrbildschirm und in den Erinnerungen.
