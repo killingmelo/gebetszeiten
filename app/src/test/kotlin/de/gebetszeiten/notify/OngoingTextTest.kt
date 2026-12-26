@@ -49,6 +49,35 @@ class OngoingTextTest {
         )
     }
 
+    @Test fun `der Ort steht auf dem Sperrbildschirm, in jedem Modus`() {
+        OngoingMode.entries.forEach { mode ->
+            val t = ongoingTexts(mode, "Noch 20+ Min bis Isha", "Isha um 22:48", umZeit, aktuell, placeLine = "Köln")
+            assertTrue("$mode eingeklappt: ${t.contentText}", t.contentText!!.contains("Köln"))
+            assertTrue("$mode aufgeklappt", "Köln" in t.bigText.lines())
+            // Der Titel gehoert der Restzeit; dort kuerzte der Ort sie frueher.
+            assertFalse(t.title.contains("Köln"))
+        }
+        val stufen = ongoingTexts(OngoingMode.STEPS, "", "", umZeit, aktuell, placeLine = "Köln")
+        assertEquals("um 22:48 · Köln · aktuell: Asr", stufen.contentText)
+    }
+
+    @Test fun `eine Karaha-Warnung geht dem Ort vor`() {
+        val t = ongoingTexts(OngoingMode.STEPS, "", "", umZeit, aktuell, karahaText = karaha, placeLine = "Köln")
+        assertEquals("um 22:48 · aktuell: Asr · ⚠️ Karaha bis 13:21 · Köln", t.contentText)
+    }
+
+    @Test fun `ein leerer Ortsname hinterlaesst keine Luecke`() {
+        val t = ongoingTexts(OngoingMode.STEPS, "", "", umZeit, aktuell, placeLine = " ")
+        assertEquals("um 22:48 · aktuell: Asr", t.contentText)
+        assertEquals("um 22:48\naktuell: Asr", t.bigText)
+    }
+
+    @Test fun `Vorlauf und Eintritt nennen den Ort hinter der Zeile`() {
+        assertEquals("Als Nächstes: Isha · Köln", lineWithPlace("Als Nächstes: Isha", "Köln"))
+        assertEquals("Köln", lineWithPlace(null, "Köln"))
+        assertNull(lineWithPlace(null, ""))
+    }
+
     @Test fun `ohne Karaha-Zeile entsteht keine leere Zeile`() {
         assertEquals("um 22:48\naktuell: Asr", ongoingBigText(umZeit, activeLine = aktuell, karahaText = null))
     }

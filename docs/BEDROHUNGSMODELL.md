@@ -25,6 +25,9 @@ Es gibt keine Konten, keinen eigenen Server, keine Analyse, keine Werbung und ke
   Widget-Einstellung, auf der Uhr Kachel, Komplikation (beide mit System-Berechtigung) und der
   Empfänger für den Abgleich. Empfänger für Alarme und Neustart sowie der Aḏān-Dienst sind
   `exported="false"` (`app/src/main/AndroidManifest.xml`, `wear/src/main/AndroidManifest.xml`).
+- **Ein veränderlicher `PendingIntent`:** `WidgetPin.kt`, weil der Startbildschirm beim Ablegen die
+  Kennung des neuen Widgets einträgt. Er nennt den eigenen, nicht exportierten `WidgetPinReceiver`
+  fest; dort ändert er nur das Aussehen dieses Widgets.
 - **Einstellungen gehen nicht in die Sicherung:** `res/xml/backup_rules.xml` und
   `data_extraction_rules.xml` in `app` und `wear`.
 
@@ -46,7 +49,8 @@ IP-Adresse. Uhr und Desktop nutzen dieselben Quellen, ohne die Ortssuche in der 
    Parser, werden gegeneinander geprüft (`ScheduleCrossCheck.kt`, `SourceQuorum.kt`) und dürfen nie
    die App abstürzen lassen. Unlesbares wird verworfen, der alte Stand bleibt.
 2. **Telefon und Uhr** gleichen sich über die Play-Dienste ab. Die Uhr prüft jede Nachricht und
-   entscheidet nach Alter und Ort (`SyncDecision.kt`).
+   entscheidet nach Alter und Ort (`SyncDecision.kt`). Übertragen werden Zeiten, Verschiebung und der
+   gewählte Ort (`WearSyncContract.kt`); dem Ort folgt die Uhr, solange der Nutzer das nicht abstellt.
 3. **Eingebaute Tabellen** (`shared-assets/official/`) kommen aus `tools/diyanet-fetch/`.
    `OfficialAssetsIntegrityTest` prüft Form, Abdeckung und einen von Hand abgelesenen Tag.
 4. **Vom Nutzer gewählte Tondateien** werden nur abgespielt, nie ausgewertet oder verschickt.

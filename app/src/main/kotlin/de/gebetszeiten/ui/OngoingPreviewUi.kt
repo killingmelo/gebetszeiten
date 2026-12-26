@@ -1,5 +1,6 @@
 package de.gebetszeiten.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,9 +37,23 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.gebetszeiten.R
 import de.gebetszeiten.data.AppSettings
 import de.gebetszeiten.notify.OngoingPreviewRow
+import de.gebetszeiten.core.prayertimes.Prayer
 import de.gebetszeiten.notify.countdownIconRes
+import de.gebetszeiten.notify.dayTextFor
+import de.gebetszeiten.notify.ongoingPhotoAt
+import de.gebetszeiten.notify.ongoingPreviewRows
+import de.gebetszeiten.prayer.KarahaDisplay
+import de.gebetszeiten.prayer.NextPrayer
+import de.gebetszeiten.prayer.PhotoKey
+import de.gebetszeiten.prayer.PrayerProvider
+import de.gebetszeiten.prayer.labelRes
+import de.gebetszeiten.prayer.offsetMark
+import de.gebetszeiten.prayer.zone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.Duration
+import java.time.format.DateTimeFormatter
 
 /**
  * Das Bild zur Entscheidung: eine nachgebaute Statusleiste und eine
@@ -141,7 +160,7 @@ private fun StatusBarStrip(iconRes: Int) {
  * Hintergrundprozess weiter.
  */
 @Composable
-private fun ShadeCardPreview(row: OngoingPreviewRow) {
+private fun ShadeCardPreview(row: OngoingPreviewRow, targetMillis: Long? = null, photo: Int? = null) {
     var expanded by remember { mutableStateOf(false) }
     Surface(
         tonalElevation = 2.dp,
@@ -163,19 +182,31 @@ private fun ShadeCardPreview(row: OngoingPreviewRow) {
                 )
                 if (row.showsChronometer) {
                     Text(
-                        rememberTickingCountdown(),
+                        rememberTickingCountdown(targetMillis),
                         style = PreviewSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            Text(row.texts.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(
-                if (expanded) row.texts.bigText else (row.texts.contentText ?: ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(row.texts.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (expanded) row.texts.bigText else (row.texts.contentText ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (photo != null) {
+                    Image(
+                        painterResource(photo),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                    )
+                }
+            }
             Text(
                 stringResource(
                     if (expanded) R.string.onboarding_preview_collapse else R.string.onboarding_preview_expand,
@@ -196,11 +227,13 @@ private fun ShadeCardPreview(row: OngoingPreviewRow) {
  * stehen: die Vorschau soll zeigen, DASS es sekundenweise zaehlt.
  */
 @Composable
-private fun rememberTickingCountdown(): String {
-    val gesamt = Duration.ofMinutes(de.gebetszeiten.notify.PREVIEW_EXAMPLE_MINUTES).seconds
-    var sekunden by remember { mutableLongStateOf(gesamt) }
+private fun rememberTickingCountdown(targetMillis: Long?): String {
+    // Mit echtem Ziel die echte Restzeit, sonst das Beispiel.
+    val gesamt = targetMillis?.let { ((it - System.currentTimeMillis()) / 1000).coerceAtLeast(1) }
+        ?: Duration.ofMinutes(de.gebetszeiten.notify.PREVIEW_EXAMPLE_MINUTES).seconds
+    var sekunden by remember(targetMillis) { mutableLongStateOf(gesamt) }
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    LaunchedEffect(Unit) {
+    LaunchedEffect(targetMillis) {
         lifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
                 delay(1_000)
@@ -209,6 +242,74 @@ private fun rememberTickingCountdown(): String {
         }
     }
     return "%d:%02d:%02d".format(sekunden / 3600, (sekunden % 3600) / 60, sekunden % 60)
+}
+
+/**
+ * So steht die Daueranzeige gerade auf dem Sperrbildschirm: mit dem echten
+ * nächsten Gebet, dem gewählten Ort und allen Schaltern dieser Seite. Gebaut
+ * aus derselben Rechnung wie die Meldung selbst ([ongoingPreviewRows]).
+ */
+@Composable
+internal fun LockScreenPreview(settings: AppSettings) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val now by produceState<LockScreenNow?>(null, settings) {
+        value = withContext(Dispatchers.Default) { lockScreenNow(context, settings) }
+    }
+    val real = now ?: return
+    val name = stringResource(real.next.prayer.labelRes())
+    val mark = offsetMark(settings.timeOffsets.of(real.next.prayer))?.let { " ($it)" } ?: ""
+    val time = real.next.time.format(DateTimeFormatter.ofPattern("HH:mm")) + mark
+    val remaining = Duration.between(java.time.Instant.now(), real.next.time.toInstant())
+    val row = ongoingPreviewRows(
+        remaining = remaining,
+        titleWithStep = { step -> resources.getString(R.string.ongoing_title_remaining, step, name) },
+        titleWithTime = stringResource(R.string.ongoing_title, name, time),
+        timeLine = stringResource(R.string.ongoing_at, time),
+        activeLine = real.active?.takeIf { settings.ongoingActive }
+            ?.let { stringResource(R.string.ongoing_since, stringResource(it.labelRes())) },
+        karahaText = real.karaha,
+        placeLine = settings.city.takeIf { settings.ongoingPlace },
+        untilLine = real.until?.let { stringResource(R.string.ongoing_until, it) },
+        dayText = real.day,
+    ).first { it.mode == settings.countdownMode }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.settings_lock_preview),
+            style = PreviewSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ShadeCardPreview(
+            row,
+            targetMillis = real.next.time.toInstant().toEpochMilli(),
+            photo = real.photo?.takeIf { settings.ongoingPhoto }?.let(::photoRes),
+        )
+    }
+}
+
+private class LockScreenNow(
+    val next: NextPrayer,
+    val active: Prayer?,
+    val until: String?,
+    val karaha: String?,
+    val photo: PhotoKey?,
+    val day: String?,
+)
+
+private suspend fun lockScreenNow(context: android.content.Context, settings: AppSettings): LockScreenNow? {
+    val zone = settings.zone()
+    val now = java.time.ZonedDateTime.now(zone)
+    val next = PrayerProvider.nextPrayer(context, settings, zone, now) ?: return null
+    val active = PrayerProvider.currentlyActive(context, settings, zone, now)?.takeIf { it.prayer != Prayer.SUNRISE }
+    return LockScreenNow(
+        next = next,
+        active = active?.prayer,
+        until = PrayerProvider.activeUntil(context, settings, zone, now, active)
+            ?.format(DateTimeFormatter.ofPattern("HH:mm")),
+        karaha = KarahaDisplay.line(context, settings, zone, now)?.text,
+        photo = ongoingPhotoAt(context, settings, zone, now),
+        day = if (settings.ongoingDay) dayTextFor(context, settings, zone, now) else null,
+    )
 }
 
 /** Kleine Zeilen der Vorschau: Inter 12 sp ohne die Sperrung der

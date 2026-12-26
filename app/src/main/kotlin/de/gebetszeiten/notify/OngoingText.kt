@@ -15,6 +15,14 @@ package de.gebetszeiten.notify
  * stehen. Im Stufen-Modus traegt der Titel („Noch 20+ Min bis Isha") sie
  * nicht, und genau die verlangt der Nutzer.
  *
+ * [placeLine] ist der gewaehlte Ort: wer reist, sieht auf dem Sperrbildschirm,
+ * fuer welchen Ort die Zeit gilt und ob er ihn schon umgestellt hat (Wunsch
+ * des Nutzers, 24.12.2026). Kein Untertitel (`setSubText`): der verdraengte auf
+ * manchen Geraeten die Restzeit aus der Titelzeile.
+ *
+ * [dayText] sind auf Wunsch alle Zeiten des Tages; sie stehen zuletzt, damit
+ * eine gekuerzte Anzeige zuerst auf sie verzichtet.
+ *
  * Leere Bausteine werden uebersprungen, statt eine leere Zeile zu erzeugen.
  */
 internal fun ongoingBigText(
@@ -22,7 +30,9 @@ internal fun ongoingBigText(
     activeLine: String? = null,
     untilLine: String? = null,
     karahaText: String? = null,
-): String = listOfNotNull(timeLine, activeLine, untilLine, karahaText)
+    placeLine: String? = null,
+    dayText: String? = null,
+): String = listOfNotNull(timeLine, placeLine, activeLine, untilLine, karahaText, dayText)
     .filter { it.isNotBlank() }
     .joinToString("\n")
 
@@ -97,17 +107,31 @@ internal fun ongoingTexts(
     activeLine: String? = null,
     untilLine: String? = null,
     karahaText: String? = null,
+    placeLine: String? = null,
+    dayText: String? = null,
 ): OngoingTexts {
     val steps = mode == OngoingMode.STEPS
     // Wort fuer Wort die eingeklappte Zeile von vorher — einschliesslich
     // dessen, dass sie leere Bausteine NICHT wegfiltert (der aufgeklappte
     // Text tut es). Beobachtbar ist der Unterschied nicht: die vier
     // Bausteine kommen aus Ressourcen-Formaten und sind nie leer.
-    val collapsed = listOfNotNull(timeLine.takeIf { steps }, activeLine, untilLine, karahaText)
+    //
+    // Der Ort steht vorn, damit ihn auch ein schmaler Sperrbildschirm nicht
+    // abschneidet. Laeuft eine Karaha-Warnung, tritt er ans Ende: die Warnung
+    // ist wichtiger, und die Zeile hat nur Platz fuer eine davon.
+    val place = placeLine?.takeIf { it.isNotBlank() }
+    val collapsed = listOfNotNull(
+        timeLine.takeIf { steps },
+        place.takeIf { karahaText == null },
+        activeLine,
+        untilLine,
+        karahaText,
+        place.takeIf { karahaText != null },
+    )
     return OngoingTexts(
         title = if (steps) titleWithStep else titleWithTime,
         contentText = if (collapsed.isEmpty()) null else collapsed.joinToString(" · "),
-        bigText = ongoingBigText(timeLine, activeLine, untilLine, karahaText),
+        bigText = ongoingBigText(timeLine, activeLine, untilLine, karahaText, place, dayText),
     )
 }
 
@@ -164,6 +188,8 @@ internal fun ongoing(
     activeLine: String? = null,
     untilLine: String? = null,
     karahaText: String? = null,
+    placeLine: String? = null,
+    dayText: String? = null,
 ): Ongoing {
     // Im EXACT-Modus gibt es keine Stufe: den Text zeichnet dort der
     // Systemzaehler. Das Symbol dagegen folgt in BEIDEN Modi derselben
@@ -185,6 +211,12 @@ internal fun ongoing(
             activeLine = activeLine,
             untilLine = untilLine,
             karahaText = karahaText,
+            placeLine = placeLine,
+            dayText = dayText,
         ),
     )
 }
+
+/** Inhaltszeile von Vorlauf und Eintritt: [line], dahinter der Ort. */
+internal fun lineWithPlace(line: String?, place: String): String? =
+    listOfNotNull(line, place.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { null }

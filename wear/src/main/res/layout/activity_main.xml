@@ -78,11 +78,20 @@
 
         <!-- Settings at the bottom of the scroll view (Wear design pattern). -->
         <TextView
-            android:id="@+id/modeLabel"
+            android:id="@+id/phonePlaceLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:focusable="true"
             android:layout_marginTop="14dp"
+            android:padding="4dp"
+            android:textColor="@color/wear_dim"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/modeLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:focusable="true"
             android:padding="4dp"
             android:textColor="@color/wear_dim"
             android:textSize="11sp" />

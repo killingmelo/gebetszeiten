@@ -57,6 +57,8 @@ enum class WidgetFormat(val key: String, @StringRes val labelRes: Int) {
     LIST("list", R.string.widget_format_list),
     /** Eine Zeile: Abschnitt, Restzeit, nächstes Gebet. Für 4×1. */
     SLIM("slim", R.string.widget_format_slim),
+    /** Alle Zeiten des Tages zugleich, so groß, wie die Fläche es zulässt. */
+    BOARD("board", R.string.widget_format_board),
     ;
 
     companion object {
@@ -76,6 +78,35 @@ enum class WidgetAlign(val key: String, @StringRes val labelRes: Int) {
     }
 }
 
+/** Schriftgröße im Widget, zusätzlich zur Einstellung des Telefons. */
+enum class WidgetTextSize(val key: String, val scale: Float, @StringRes val labelRes: Int) {
+    NORMAL("normal", 1f, R.string.font_normal),
+    LARGE("large", 1.2f, R.string.font_large),
+    XLARGE("xlarge", 1.4f, R.string.font_xlarge),
+    ;
+
+    companion object {
+        fun of(key: String?): WidgetTextSize = entries.firstOrNull { it.key == key } ?: NORMAL
+    }
+}
+
+/** Was ein Tipp auf das Widget tut. */
+enum class WidgetTap(val key: String, @StringRes val labelRes: Int) {
+    APP("app", R.string.widget_tap_app),
+    /** Wechselt auf dem Startbildschirm zwischen dem Aufbau und der Tafel. */
+    FLIP("flip", R.string.widget_tap_flip),
+    CONFIG("config", R.string.widget_tap_config),
+    ;
+
+    companion object {
+        fun of(key: String?): WidgetTap = entries.firstOrNull { it.key == key } ?: APP
+    }
+}
+
+/** Die Rückseite beim Umblättern: die Tafel, bei der Tafel selbst der Standard. */
+internal fun flipSide(format: WidgetFormat): WidgetFormat =
+    if (format == WidgetFormat.BOARD) WidgetFormat.STANDARD else WidgetFormat.BOARD
+
 /**
  * Was ein Widget zeigt und wie es aussieht, über Thema, Aufbau und Deckkraft
  * hinaus. Die Vorgaben entsprechen dem bisherigen Widget, so dass ein
@@ -89,9 +120,23 @@ data class WidgetOptions(
     val details: Boolean = true,
     /** „dann … um …“. */
     val next: Boolean = true,
-    /** Kopfzeile mit Ort und Hijri-Datum im großen Widget. */
-    val header: Boolean = true,
-)
+    /** Der gewählte Ort in der Kopfzeile. */
+    val place: Boolean = true,
+    /** Hiǧra-Datum in der Kopfzeile. */
+    val hijri: Boolean = true,
+    /** Wochentag und bürgerliches Datum in der Kopfzeile. */
+    val gregorian: Boolean = false,
+    /** Kopfzeile auch in den kleinen Aufbauten, wenn sie hineinpasst. Bei
+     *  Widgets von vor 0.5.6 aus, damit sie bleiben, wie sie sind. */
+    val smallHeader: Boolean = false,
+    /** Tagesbild im großen Widget. */
+    val photo: Boolean = true,
+    val textSize: WidgetTextSize = WidgetTextSize.NORMAL,
+    val tap: WidgetTap = WidgetTap.APP,
+) {
+    /** Steht überhaupt etwas in der Kopfzeile? */
+    val header: Boolean get() = place || hijri || gregorian
+}
 
 /**
  * Farben für [WidgetTheme.PHOTO] aus den Bildpunkten des Fotos: der Grund ist

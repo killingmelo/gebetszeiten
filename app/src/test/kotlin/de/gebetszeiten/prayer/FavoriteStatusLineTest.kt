@@ -213,4 +213,31 @@ class FavoriteStatusLineTest {
         val offline = officialStatusText(status, TimesSourceBadge.Official("Helsinki", 0), canFetch = false, zone = zone, today = today)
         assertEquals(false, offline.contains("Diyanet gibt zurzeit"))
     }
+
+    @Test fun `wo die Zeiten eingebaut sind, warnt die Zeile nicht vor knapper Abdeckung`() {
+        val ende = LocalDate.of(2027, 12, 31)
+        fun zeile(bis: LocalDate?, fehler: String? = null, eingebaut: LocalDate? = ende) =
+            favoriteStatusLine("Köln", OfficialStatus(1, bis, attempt, fehler, null), today, zone, eingebaut)
+        assertEquals("Köln · bis 31.12.2027 eingebaut", zeile(today.plusDays(12)))
+        assertEquals("Köln · bis 31.12.2027 eingebaut", zeile(null, "Kein Netz"))
+        // Weit genug geladen: die geladenen Zeiten gehen vor, wie bisher.
+        assertEquals("Köln · bis 04.07.2027", zeile(LocalDate.of(2027, 7, 4)))
+        // Läuft auch die eingebaute Tabelle aus, warnt die Zeile wieder.
+        assertEquals("Köln · nur noch 12 Tage", zeile(today.plusDays(12), eingebaut = today.plusDays(MIN_FUTURE_DAYS - 1)))
+    }
+
+    @Test fun `Statusblock nennt die eingebaute Tabelle statt der Grenze der Quelle`() {
+        val status = OfficialStatus(9807, today.plusDays(30), freshAttempt, null, null)
+        val text = officialStatusText(
+            status,
+            TimesSourceBadge.Official("Köln", 0),
+            canFetch = true,
+            zone = zone,
+            bundledUntil = LocalDate.of(2027, 12, 31),
+            today = today,
+        )
+        val satz = "Danach gelten die eingebauten amtlichen Zeiten bis 31.12.2027. Nach Korrekturen fragt die App etwa einmal im Monat."
+        assertEquals(text, true, text.contains(satz))
+        assertEquals(text, false, text.contains("Diyanet gibt zurzeit"))
+    }
 }

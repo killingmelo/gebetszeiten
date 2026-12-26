@@ -20,7 +20,7 @@ Kein ständiger Hintergrunddienst, kein ständiges Abfragen, kein Aktualisieren 
 
 Die App bittet darum, von der Akku-Optimierung ausgenommen zu werden. Das klingt nach dem Gegenteil, hat aber einen einfachen Grund: Manche Hersteller halten Erinnerungen sonst zurück, und das Gebet wäre vorbei, bevor die Erinnerung kommt. Öfter aufwachen muss die App dadurch nicht.
 
-Optional zeigt die App die Restzeit bis zum nächsten Gebet als Symbol in der Statusleiste und als Zeile auf dem Sperrbildschirm. Das kostet mehr Weckvorgänge, und die Einstellung sagt genau, wie viele.
+Optional zeigt die App die Restzeit bis zum nächsten Gebet als Symbol in der Statusleiste und als Zeile auf dem Sperrbildschirm. Das Telefon weckt sie dafür nicht, und die Einstellung sagt, was es kostet.
 
 FUNKTIONEN
 
@@ -34,11 +34,11 @@ FUNKTIONEN
 * Islamisches Datum, einstellbare Schriftgröße, hoher Kontrast, Nachtansicht in reinem Schwarz
 * Stille Erinnerungen je Gebet; Ton und Vibration nur, wenn du sie einschaltest
 * Aḏān zur Gebetszeit, wenn gewünscht: je Gebet wählbar, eigener Aḏān für Faǧr, eigene Aufnahme möglich
-* Widgets für Start- und Sperrbildschirm: sechs Farbthemen, vier Aufbauten, Deckkraft, Restzeit und Inhalte für jedes Widget einzeln
+* Widgets für Start- und Sperrbildschirm: sechs Farbthemen, fünf Aufbauten mit Tafel, Deckkraft, Restzeit und Inhalte für jedes Widget einzeln
 
 WEAR OS
 
-Die Uhr zeigt das nächste Gebet als Kachel und als Komplikation. Sie übernimmt die Zeiten vom gekoppelten Telefon und holt sie, wenn nötig, selbst. Dafür hat sie eine eigene Internet-Berechtigung und keinen eigenen Schalter. Ohne Netz greift sie auf dieselben eingebauten Tabellen zurück.
+Die Uhr zeigt das nächste Gebet als Kachel und als Komplikation. Sie folgt dem Ort des gekoppelten Telefons, auf Wunsch hat sie einen eigenen. Die Zeiten übernimmt sie vom Telefon und holt sie, wenn nötig, selbst. Dafür hat sie eine eigene Internet-Berechtigung und keinen eigenen Schalter. Ohne Netz greift sie auf dieselben eingebauten Tabellen zurück.
 
 SUCHWÖRTER
 

@@ -4,6 +4,7 @@ import android.content.Context
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialTimesFetcher
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
 import de.gebetszeiten.data.AppSettings
+import de.gebetszeiten.data.placeIsChosen
 import de.gebetszeiten.net.CompositeDiyanetFetcher
 import de.gebetszeiten.net.create
 import de.gebetszeiten.prayer.placeZoneOrNull
@@ -29,6 +30,14 @@ object OfficialTimesProvider {
             schedule, settings.latitude, settings.longitude, settings.city, updatedEpochMs,
             zone = settings.placeZoneOrNull()?.id,
         )
+
+    /** Den am Telefon gewählten Ort zur Uhr (eigenes DataItem, wirft nie). */
+    suspend fun syncPlaceToWear(context: Context, settings: AppSettings) {
+        if (!settings.placeIsChosen()) return
+        WearCacheSync.pushPlace(
+            context, settings.latitude, settings.longitude, settings.city, settings.placeZoneOrNull()?.id,
+        )
+    }
 
     /** Die Minuten-Verschiebung zur Uhr (eigenes DataItem, wirft nie). */
     suspend fun syncOffsetsToWear(context: Context, offsets: de.gebetszeiten.core.prayertimes.TimeOffsets) =

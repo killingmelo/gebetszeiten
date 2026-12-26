@@ -16,6 +16,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import de.gebetszeiten.R
+import de.gebetszeiten.alarm.PrayerAlarmReceiver
+import de.gebetszeiten.alarm.PrayerAlarmScheduler
 import de.gebetszeiten.core.prayertimes.Prayer
 import de.gebetszeiten.prayer.NextPrayer
 import de.gebetszeiten.prayer.labelRes
@@ -38,6 +40,9 @@ object PrayerNotifier {
     private const val ONGOING_ID = 2
     private const val PRE_ID = 3
     private const val PAUSE_NOTICE_ID = 4
+
+    /** Neben den Kennungen 100 bis 102 des Alarm-Planers (derselbe Empfänger). */
+    private const val EXPIRED_REQUEST_CODE = 103
     private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     /** Akzentfarbe der App fuer Symbol und Kopfzeile aller Gebets-Meldungen. */
@@ -235,6 +240,16 @@ object PrayerNotifier {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Ruft den Empfänger, wenn die Daueranzeige zu [targetMillis] abgelaufen ist. */
+    private fun expiredIntent(context: Context, targetMillis: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        EXPIRED_REQUEST_CODE,
+        Intent(context, PrayerAlarmReceiver::class.java)
+            .setAction(PrayerAlarmScheduler.ACTION_DISPLAY_EXPIRED)
+            .putExtra(PrayerAlarmScheduler.EXTRA_TRANSITION_AT, targetMillis),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     /**
      * Persistent silent "next prayer" line for shade + lock screen. With
      * [countdown] a floor-rounded remaining step ("noch 2+ Std") is shown —
@@ -287,6 +302,10 @@ object PrayerNotifier {
         // kennt den Zawāl). Ohne Vorgabewert, damit kein Aufrufer es vergisst;
         // null nur ohne Tageszeiten.
         photo: de.gebetszeiten.prayer.PhotoKey?,
+        // Der gewählte Ort. Ohne Vorgabewert, damit kein Aufrufer ihn vergisst.
+        place: String,
+        // Alle Zeiten des Tages für den aufgeklappten Text, nur auf Wunsch.
+        dayText: String? = null,
         // Verschiebung des Nutzers: die Uhrzeit trägt dann ihr Vorzeichen („12:09 (+5)“).
         offsets: de.gebetszeiten.core.prayertimes.TimeOffsets = de.gebetszeiten.core.prayertimes.TimeOffsets.NONE,
         // Wahl des Nutzers für Statusleiste, Sperrbildschirm und Pille.
@@ -322,7 +341,7 @@ object PrayerNotifier {
         val atLine = context.getString(R.string.ongoing_at, timeStr)
         // Only ONE clock time on the lock screen (the next prayer in the
         // title); the running prayer is named without its time.
-        val sinceLine = activeSince?.let {
+        val sinceLine = activeSince?.takeIf { look.active }?.let {
             context.getString(R.string.ongoing_since, context.getString(it.prayer.labelRes()))
         }
         // Exception: Fajr's window end is actionable (prayer becomes
@@ -344,6 +363,8 @@ object PrayerNotifier {
             activeLine = sinceLine,
             untilLine = untilLine,
             karahaText = karahaLine?.text,
+            placeLine = place.takeIf { look.place },
+            dayText = dayText,
         )
         val mode = anzeige.mode
         val texts = anzeige.texts
@@ -372,7 +393,7 @@ object PrayerNotifier {
                 // Kleines Foto des laufenden Abschnitts; aufgeklappt bleibt
                 // es beim Text, der Inhalt ist hier wichtiger als ein Bild.
                 val photo = photoRes(photo ?: ongoingPhotoKey(activeSince?.prayer, next.prayer))
-                decodePhoto(context, photo, LARGE_ICON_WIDTH)?.let { setLargeIcon(it) }
+                if (look.photo) decodePhoto(context, photo, LARGE_ICON_WIDTH)?.let { setLargeIcon(it) }
             }
             .setContentTitle(texts.title)
             // `null` heisst „gar keine Zeile" — genau wie frueher das
@@ -385,8 +406,13 @@ object PrayerNotifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(texts.bigText))
             // Kein Untertitel (`setSubText`): manche Hersteller setzen ihn in
             // die Titelzeile, und dort kuerzte der Ort die Restzeit
-            // („Noch 50+ Min bis…  Istanbul").
+            // („Noch 50+ Min bis…  Istanbul"). Der Ort steht in der Inhaltszeile.
             .setContentIntent(contentIntent(context))
+            // Hält das Telefon den Gebets-Wecker auf, bliebe hier das
+            // vergangene Gebet stehen. Das System nimmt die Anzeige dann
+            // selbst weg und weckt über [expiredIntent] den Neuaufbau.
+            .setTimeoutAfter(ongoingTimeoutMillis(whenMillis, System.currentTimeMillis()))
+            .setDeleteIntent(expiredIntent(context, whenMillis))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(if (countdown) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_LOW)
@@ -427,12 +453,13 @@ object PrayerNotifier {
         context: Context,
         next: NextPrayer,
         leadMinutes: Int,
+        place: String,
         style: String = de.gebetszeiten.data.AppSettings.STYLE_SILENT,
     ) {
         if (!canPost(context)) return
         ensureChannel(context)
         val untilPrayer = next.time.toInstant().toEpochMilli() - System.currentTimeMillis()
-        val text = context.getString(R.string.pre_reminder_text, next.time.format(timeFormat))
+        val text = lineWithPlace(context.getString(R.string.pre_reminder_text, next.time.format(timeFormat)), place)
         val notification = NotificationCompat.Builder(context, styleChannel(style))
             .prayerLook(context, next.prayer, text)
             .setContentTitle(
@@ -460,15 +487,21 @@ object PrayerNotifier {
      *   at which the notification auto-dismisses.
      * @param showVirtue `settings.showPrayerVirtue`: aufgeklappt steht statt
      *   der Zeile zum naechsten Gebet ein Satz „Wert dieses Gebets“ ([virtueFor]).
+     * @param countdown Restzeit gewaehlt: die Kopfzeile zaehlt bis [next]. Ohne
+     *   Daueranzeige ist diese Meldung die einzige auf dem Sperrbildschirm, und
+     *   dort will der Nutzer sehen, wie lange es noch dauert. Es zaehlt das
+     *   System, die App wacht dafuer nicht auf.
      */
     @SuppressLint("MissingPermission") // guarded by canPost()
     fun notifyPrayer(
         context: Context,
         prayer: NextPrayer,
+        place: String,
         next: NextPrayer? = null,
         clearAtMillis: Long? = null,
         style: String = de.gebetszeiten.data.AppSettings.STYLE_SILENT,
         showVirtue: Boolean = false,
+        countdown: Boolean = false,
     ) {
         if (!canPost(context)) return
         ensureChannel(context)
@@ -477,13 +510,14 @@ object PrayerNotifier {
             context.getString(prayer.prayer.labelRes()),
             prayer.time.format(timeFormat),
         )
-        val text = next?.let {
+        val nextLine = next?.let {
             context.getString(
                 R.string.notification_next_line,
                 context.getString(it.prayer.labelRes()),
                 it.time.format(timeFormat),
             )
         }
+        val text = lineWithPlace(nextLine, place)
         val virtue = if (showVirtue) virtueFor(prayer.prayer, prayer.time.toLocalDate()) else null
         // Aufgeklappt zeigt BigPicture nur die Zusammenfassung, hoechstens zwei
         // Zeilen. Mit dem Wert-Satz steht er allein dort (die Zeile zum
@@ -495,9 +529,11 @@ object PrayerNotifier {
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(contentIntent(context))
-            // Timestamp = the prayer's entry time, so a notification read later
-            // clearly refers to that moment, not to "now".
-            .setWhen(prayer.time.toInstant().toEpochMilli())
+            // Ohne Restzeit der Eintritt als Zeitstempel: eine spaet gelesene
+            // Meldung bezieht sich damit klar auf jenen Moment.
+            .setWhen((if (countdown && next != null) next.time else prayer.time).toInstant().toEpochMilli())
+            .setUsesChronometer(countdown && next != null)
+            .setChronometerCountDown(countdown && next != null)
             .setShowWhen(true)
             .setPriority(
                 if (silentStyle(style)) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT,

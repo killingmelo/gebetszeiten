@@ -43,4 +43,11 @@ object WearSyncContract {
     /** Eigenes DataItem für die Verschiebung: ändert sie sich, muss die Uhr
      *  nicht auf den nächsten Zeiten-Abruf warten. */
     const val PATH_OFFSETS = "/time-offsets"
+
+    /** Eigenes DataItem für den am Telefon gewählten Ort ([KEY_LAT], [KEY_LNG],
+     *  [KEY_CITY], [KEY_ZONE]). Er reiste früher nur im Paket mit den Zeiten
+     *  ([PATH]) und kam deshalb nicht an, solange es keine Zeiten zu schicken
+     *  gab (kein Netz, Abruf aus). [PATH] nennt den Ort weiterhin, für die
+     *  Zuordnung der Zeiten und für ältere Uhr-Apps. */
+    const val PATH_PLACE = "/place"
 }

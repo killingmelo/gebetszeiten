@@ -20,7 +20,7 @@ No permanent background service, no polling, no periodic refresh. The app wakes 
 
 The app asks to be exempted from battery optimisation. That sounds like the opposite, but the reason is simple: some manufacturers otherwise hold back reminders, and the prayer would be over before the reminder arrives. It does not make the app wake more often.
 
-Optionally the app shows the time left until the next prayer as a status bar icon and as a line on the lock screen. That costs more wake-ups, and the setting says exactly how many.
+Optionally the app shows the time left until the next prayer as a status bar icon and as a line on the lock screen. It does not wake the phone for that, and the setting says what it costs.
 
 FEATURES
 
@@ -34,11 +34,11 @@ FEATURES
 * Hijri date, adjustable text size, high contrast, night view in pure black
 * Silent reminders per prayer; sound and vibration only if you switch them on
 * Aḏān at prayer time, if you want it: per prayer, its own Aḏān for Faǧr, your own recording possible
-* Widgets for home and lock screen: six colour themes, four layouts, opacity, time left and contents for each widget separately
+* Widgets for home and lock screen: six colour themes, five layouts with a board, opacity, time left and contents for each widget separately
 
 WEAR OS
 
-The watch shows the next prayer as a tile and as a complication. It takes the times from the paired phone and fetches them itself when needed. For that it has its own internet permission and no separate switch. Without a network it falls back on the same built-in tables.
+The watch shows the next prayer as a tile and as a complication. It follows the place set on the paired phone, or keeps its own if you prefer. It takes the times from the phone and fetches them itself when needed. For that it has its own internet permission and no separate switch. Without a network it falls back on the same built-in tables.
 
 NOTE
 

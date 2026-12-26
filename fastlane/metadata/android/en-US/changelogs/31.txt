@@ -1,0 +1,4 @@
+• Less battery: the watch complication draws several days at once and never downloads by itself, and the time left no longer wakes the phone.
+• Design widgets in the app: five sizes, a board with all times, date and text size, with preview.
+• The lock screen moves on to the next prayer even when the phone delays the alarm. You choose what it shows.
+• The watch follows the place set on the phone. It appears on the lock screen and in reminders.

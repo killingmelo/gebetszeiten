@@ -16,6 +16,12 @@ data class LiveLook(
     val text: String = AppSettings.PILL_TEXT_NUMBER,
     /** [AppSettings.PILL_ICON_MOON], [AppSettings.PILL_ICON_PRAYER] oder [AppSettings.PILL_ICON_NUMBER]. */
     val icon: String = AppSettings.PILL_ICON_MOON,
+    /** Der gewählte Ort in der Zeile. */
+    val place: Boolean = true,
+    /** Das laufende Gebet („aktuell: Maġrib“). */
+    val active: Boolean = true,
+    /** Das kleine Tagesbild rechts. */
+    val photo: Boolean = true,
 )
 
 /** Welches kleine Symbol die Meldung trägt. */

@@ -21,8 +21,8 @@ android {
         applicationId = "de.gebetszeiten"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.5.5"
+        versionCode = 31
+        versionName = "0.5.6"
     }
 
     flavorDimensions += "connectivity"
@@ -72,6 +72,18 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        // Testfassung zum Weitergeben: optimiert wie die Store-Fassung, aber
+        // mit Kennung, Name und Schluessel der Debug-Fassung, ueber die sie
+        // sich installieren laesst. Debug-Fassungen laufen auf Android ohne
+        // Optimierung und verbrauchen dadurch mehr Strom, als die App im
+        // Store verbraucht: als Testfassung fuer den Akku taugen sie nicht.
+        create("probe") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
@@ -94,6 +106,8 @@ android {
             // Amtliche Diyanet-Tabellen werden mit dem wear-Modul geteilt.
             assets.srcDir(rootProject.file("shared-assets"))
         }
+        // Name „Gebetszeiten Test“ auch fuer die optimierte Testfassung.
+        getByName("probe").res.srcDir("src/debug/res")
     }
 }
 

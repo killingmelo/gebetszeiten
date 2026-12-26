@@ -9,7 +9,8 @@ vollständig **offline** berechnet.
 1. **Akkusparend** — kein Polling, kein Hintergrunddienst, kein periodisches
    Refresh. Das Widget wird ereignisgetrieben durch exakte Alarme zu den
    Gebetszeiten aktualisiert (~5–6 Aufwachvorgänge/Tag). Auf der Uhr rendert das
-   System Tile/Complication; die App wacht dafür nicht auf.
+   System Tile/Complication aus einem Zeitplan über mehrere Tage; die App
+   zeichnet ihn etwa einmal am Tag neu und geht dafür nie ins Netz.
 2. **Datenschutz by Construction** — die Standardvariante (Flavor `offline`) hat
    **weder die INTERNET- noch eine Standort-Berechtigung**. Die App kann technisch
    nichts senden und nichts tracken. Ortswahl nur manuell (Stadt aus Offline-DB
@@ -29,9 +30,10 @@ vollständig **offline** berechnet.
 - **Hijri-Datum**, einstellbare **Schriftgröße** und **hoher Kontrast**.
 - **Stille Erinnerungen** pro Gebet (an/aus je Gebet), kein Ton/keine Vibration
   als Standard.
-- **Homescreen-Widget** (nächstes Gebet, optional akkufreier System-Countdown).
+- **Homescreen-Widgets** in fünf Größen und fünf Aufbauten, darunter eine Tafel mit allen Zeiten;
+  gestaltet und als Vorschau gezeigt in der App (optional akkufreier System-Countdown).
 - **Wear OS**: App-Screen, Tile und Complication zeigen statisch das nächste
-  Gebet; das System hält sie ohne App-Wakeups aktuell.
+  Gebet; das System schaltet sie selbst weiter.
 - **Optional online** (Flavor `online`): exakte offizielle Diyanet-Zeiten über
   einen Community-Proxy. Nur diese Variante hat die INTERNET-Berechtigung.
 
@@ -65,6 +67,8 @@ nachbildbar ist).
 ./gradlew :app:assembleOnlineRelease
 # Wear:
 ./gradlew :wear:assembleRelease
+# Testfassungen für Telefon und Uhr, optimiert wie im Store, neben der Store-App installierbar:
+./gradlew :app:assembleOnlineProbe :wear:assembleOnlineProbe
 # Engine-Tests inkl. Jahresvergleich:
 ./gradlew :core-prayertimes:test
 ```

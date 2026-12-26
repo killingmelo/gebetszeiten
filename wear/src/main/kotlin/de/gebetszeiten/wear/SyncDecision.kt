@@ -4,7 +4,6 @@ import de.gebetszeiten.core.prayertimes.officialtimes.CacheStore
 import de.gebetszeiten.core.prayertimes.officialtimes.RawEntry
 import de.gebetszeiten.core.prayertimes.officialtimes.ScheduleText
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
-import de.gebetszeiten.core.prayertimes.officialtimes.stampMatches
 import java.time.LocalDate
 
 /**
@@ -33,18 +32,31 @@ object SyncDecision {
     fun parse(payload: Payload): Map<LocalDate, SixTimes>? =
         ScheduleText.parse(payload.scheduleText).ifEmpty { null }
 
-    /** Übernehmen bei Erst-Sync oder ANDEREM Handy-Ort als zuletzt
-     *  übernommen (gleiche 1-km-Toleranz wie der Cache-Stempel); sonst
-     *  bleibt ein Uhr-Picker-Override bestehen. */
-    fun shouldAdoptLocation(payload: Payload, syncedLat: Double?, syncedLng: Double?): Boolean =
-        !stampMatches(syncedLat, syncedLng, payload.lat, payload.lng)
+    /** Der am Telefon gewählte Ort. */
+    data class PhonePlace(
+        val lat: Double,
+        val lng: Double,
+        val city: String,
+        /** `null`, wenn das Telefon sie nicht eindeutig kennt: dann gilt die der Uhr. */
+        val zone: String? = null,
+    )
 
-    /** Bestehendes DataItem beim App-Start nachholen? Nur wenn noch nie
-     *  etwas gesynct wurde (Neuinstallation/Daten geloescht: das DataItem
-     *  ist unveraendert, `onDataChanged` feuert nie). Sobald ein Sync
-     *  angekommen ist, bleibt der App-Start frei von gms-Roundtrips. */
-    fun shouldReplay(syncedLat: Double?, syncedLng: Double?): Boolean =
-        syncedLat == null || syncedLng == null
+    /** Folgt die Uhr dem Ort des Telefons? Ab Werk ja; nur wer an der Uhr
+     *  selbst einen Ort wählt oder den Schalter ausstellt, hat `false`. */
+    fun followsPhone(stored: Boolean?): Boolean = stored ?: true
+
+    /** Darf eine Ortsangabe den gemerkten Telefon-Ort ersetzen? Das eigene
+     *  DataItem (`WearSyncContract.PATH_PLACE`, [direct]) immer. Der Ort im
+     *  Zeiten-Paket nur, solange noch nie ein eigenes kam (ältere
+     *  Telefon-App): scheitert nach einem Ortswechsel der Abruf, liegt dort
+     *  noch das Paket des VORIGEN Orts und würfe die Uhr zurück. */
+    fun acceptsPlace(direct: Boolean, directSeen: Boolean): Boolean = direct || !directSeen
+
+    /** Bestehende DataItems beim App-Start nachholen? Nur solange die Uhr
+     *  den Telefon-Ort noch nicht kennt (Neuinstallation, Daten geloescht,
+     *  Update: das DataItem ist unveraendert, `onDataChanged` feuert nie).
+     *  Danach bleibt der App-Start frei von gms-Roundtrips. */
+    fun shouldReplay(phonePlace: PhonePlace?): Boolean = phonePlace == null
 
     /**
      * Gewinnt der Sync gegen den eigenen, an dieser Stelle bereits
@@ -106,7 +118,7 @@ object SyncDecision {
 
     /**
      * Der fuer [syncWins] massgebliche eigene Zeitstempel: der Cache-Kopf AN
-     * DEN SYNC-KOORDINATEN [lat]/[lng] (~1 km Toleranz, siehe [stampMatches]
+     * DEN SYNC-KOORDINATEN [lat]/[lng] (~1 km Toleranz, siehe `stampMatches`
      * ueber [CacheStore.select]) — AUSDRUECKLICH NICHT am aktuell gewaehlten
      * Uhr-Ort.
      *
@@ -114,7 +126,7 @@ object SyncDecision {
      * ([refreshWearOfficial], `WearSettings.location`). Ein Handy-Sync kann
      * aber fuer einen ANDEREN Ort ankommen, wenn die Uhr inzwischen per
      * Picker einen anderen Ort gewaehlt hat als das Handy zuletzt gesehen
-     * hat (siehe [shouldAdoptLocation] — der Picker-Override bleibt dann
+     * hat (siehe [followsPhone] — die eigene Wahl bleibt dann
      * bestehen, [WearOfficialCache.applySync] legt den Sync trotzdem unter
      * SEINEN eigenen Koordinaten ab). Ein Vergleich mit dem Zeitstempel des
      * aktiven Orts waere dann ein Vergleich ueber zwei verschiedene Orte —

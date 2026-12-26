@@ -1,0 +1,2 @@
+• The watch now takes over the place from the phone by itself. For a separate place on the watch, tap the place name and pick one from the list, or turn off “Ort vom Telefon”.
+• If you had already chosen a separate place on the watch, it follows the phone first after this update.

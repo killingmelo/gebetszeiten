@@ -88,6 +88,9 @@ data class AppSettings(
     /** Nicht gespeichert: setzt `NextPrayerWidget.withWidgetNeeds`, wenn ein
      *  einzelnes Widget mit eigener Restzeit-Art die Stufen-Kette braucht. */
     val widgetStepAlarms: Boolean = false,
+    /** Nicht gespeichert, wie [widgetStepAlarms]: ein Widget zeigt Datum oder
+     *  Tagesplan und braucht um Mitternacht den neuen Tag. */
+    val widgetMidnightAlarm: Boolean = false,
     /** Restzeit-Darstellung fuer ALLE Flaechen: OFF, PRECISION_STEPS
      *  (abgerundete Stufen, die die App selbst weiterstellt) oder
      *  PRECISION_EXACT (Live-Countdown, vom System gezeichnet).
@@ -112,6 +115,14 @@ data class AppSettings(
     val pillText: String = PILL_TEXT_NUMBER,
     /** Symbol der Pille: [PILL_ICON_MOON], [PILL_ICON_PRAYER] oder [PILL_ICON_NUMBER]. */
     val pillIcon: String = PILL_ICON_MOON,
+    /** Daueranzeige: der gewählte Ort in der Zeile. */
+    val ongoingPlace: Boolean = true,
+    /** Daueranzeige: das laufende Gebet („aktuell: Maġrib“). */
+    val ongoingActive: Boolean = true,
+    /** Daueranzeige: das kleine Tagesbild. */
+    val ongoingPhoto: Boolean = true,
+    /** Daueranzeige: aufgeklappt alle Zeiten des Tages. */
+    val ongoingDay: Boolean = false,
     /** Zuletzt gewählte Orte (neuester zuerst), für schnellen Ortswechsel ohne Suche. */
     val recentPlaces: List<City> = emptyList(),
     /** Bewusst gemerkte Orte (in der Reihenfolge des Hinzufügens). Unabhängig
@@ -140,8 +151,9 @@ data class AppSettings(
      */
     val onboardingDone: Boolean = true,
     /** Ob die Ersteinrichtung eine NEUINSTALLATION vor sich hat (sonst einen
-     *  Bestandsnutzer). Entscheidet nur ueber den Wortlaut, nicht ueber
-     *  Verhalten — siehe `SettingsRepository.settings`. */
+     *  Bestandsnutzer). Entscheidet ueber den Wortlaut und, bis zum Abschluss
+     *  der Ersteinrichtung, ob der Ort zur Uhr geht ([placeIsChosen]) —
+     *  siehe `SettingsRepository.settings`. */
     val onboardingFresh: Boolean = true,
 ) {
     /**
@@ -191,6 +203,21 @@ data class AppSettings(
         lockScreen = lockScreenVisible,
         text = pillText,
         icon = pillIcon,
+        place = ongoingPlace,
+        active = ongoingActive,
+        photo = ongoingPhoto,
+    )
+
+    /**
+     * Restzeit gewählt. Wer sie einschaltet, will sie auf dem Sperrbildschirm
+     * sehen (so heißt der Regler auch), und dort steht sie in der
+     * Daueranzeige: die geht dann mit an. Danach bleibt ihr Schalter frei,
+     * ein Wechsel zwischen „Stufen“ und „Genau“ schaltet sie nicht wieder ein.
+     */
+    fun withCountdownMode(mode: String): AppSettings = copy(
+        countdownMode = mode,
+        persistentNotification = persistentNotification ||
+            (countdownMode == COUNTDOWN_OFF && mode != COUNTDOWN_OFF),
     )
 
     fun notificationNeedsStepAlarms(): Boolean =
@@ -270,6 +297,11 @@ data class AppSettings(
         )
     }
 }
+
+/** Hat der Nutzer den Ort selbst gewaehlt? Auf einer Neuinstallation steht
+ *  bis zum Abschluss der Ersteinrichtung der Werksort (Nuernberg) in den
+ *  Einstellungen; der darf nicht als „Ort des Telefons" auf die Uhr. */
+fun AppSettings.placeIsChosen(): Boolean = onboardingDone || !onboardingFresh
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -403,6 +435,10 @@ class SettingsRepository(private val context: Context) {
         val LOCK_SCREEN_VISIBLE = booleanPreferencesKey("lock_screen_visible")
         val COUNTDOWN_IN_WIDGET = booleanPreferencesKey("countdown_in_widget")
         val PILL_TEXT = stringPreferencesKey("pill_text")
+        val ONGOING_PLACE = booleanPreferencesKey("ongoing_place")
+        val ONGOING_ACTIVE = booleanPreferencesKey("ongoing_active")
+        val ONGOING_PHOTO = booleanPreferencesKey("ongoing_photo")
+        val ONGOING_DAY = booleanPreferencesKey("ongoing_day")
         val PILL_ICON = stringPreferencesKey("pill_icon")
         val SHOW_PRAYER_VIRTUE = booleanPreferencesKey("show_prayer_virtue")
         val REMINDER_STYLE = stringPreferencesKey("reminder_style")
@@ -443,12 +479,12 @@ class SettingsRepository(private val context: Context) {
         // Neuinstallation. Danach ist er es nicht mehr — die Migrationen
         // unten schreiben ihre Merker.
         //
-        // Der Wert entscheidet AUSSCHLIESSLICH ueber den Wortlaut der
-        // Ersteinrichtung („So richtest du sie ein" gegen „Nichts hat sich
-        // geaendert — aber das hier gibt es"). Liegt er daneben, liest jemand
-        // einen leicht unpassenden Satz; es haengt kein Verhalten daran. Das
-        // ist der Grund, warum hier keine Paketmanager-Heuristik steht: sie
-        // waere Aufwand fuer eine Formulierung.
+        // Der Wert entscheidet ueber den Wortlaut der Ersteinrichtung („So
+        // richtest du sie ein" gegen „Nichts hat sich geaendert — aber das
+        // hier gibt es") und ueber [placeIsChosen]. Liegt er daneben, liest
+        // jemand einen leicht unpassenden Satz, oder die Uhr erfaehrt den Ort
+        // erst nach der Ersteinrichtung. Das ist der Grund, warum hier keine
+        // Paketmanager-Heuristik steht: sie waere den Aufwand nicht wert.
         val storeWasEmpty = prefs.asMap().isEmpty()
         if (prefs[Keys.ONBOARDING_DONE] == null && prefs[Keys.ONBOARDING_FRESH] == null) {
             context.dataStore.edit { it[Keys.ONBOARDING_FRESH] = storeWasEmpty }
@@ -566,6 +602,10 @@ class SettingsRepository(private val context: Context) {
             countdownInWidget = prefs[Keys.COUNTDOWN_IN_WIDGET] ?: AppSettings.DEFAULT.countdownInWidget,
             pillText = prefs[Keys.PILL_TEXT] ?: AppSettings.DEFAULT.pillText,
             pillIcon = prefs[Keys.PILL_ICON] ?: AppSettings.DEFAULT.pillIcon,
+            ongoingPlace = prefs[Keys.ONGOING_PLACE] ?: AppSettings.DEFAULT.ongoingPlace,
+            ongoingActive = prefs[Keys.ONGOING_ACTIVE] ?: AppSettings.DEFAULT.ongoingActive,
+            ongoingPhoto = prefs[Keys.ONGOING_PHOTO] ?: AppSettings.DEFAULT.ongoingPhoto,
+            ongoingDay = prefs[Keys.ONGOING_DAY] ?: AppSettings.DEFAULT.ongoingDay,
             recentPlaces = parseRecentPlaces(prefs[Keys.RECENT_PLACES]),
             // Kein Vorgängerschlüssel, keine Migration: fehlt der Schlüssel,
             // ist die Liste leer — der richtige Startzustand.
@@ -631,6 +671,10 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.COUNTDOWN_IN_WIDGET] = value.countdownInWidget
             prefs[Keys.PILL_TEXT] = value.pillText
             prefs[Keys.PILL_ICON] = value.pillIcon
+            prefs[Keys.ONGOING_PLACE] = value.ongoingPlace
+            prefs[Keys.ONGOING_ACTIVE] = value.ongoingActive
+            prefs[Keys.ONGOING_PHOTO] = value.ongoingPhoto
+            prefs[Keys.ONGOING_DAY] = value.ongoingDay
             // Auch hier gesetzt, nicht nur beim Lesen: wer speichert, hat
             // gewaehlt. Ohne das Flag koennte eine Migration, die noch nicht
             // durch war, die frische Wahl gleich wieder ueberschreiben.

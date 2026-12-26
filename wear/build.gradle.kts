@@ -42,8 +42,8 @@ android {
         // fuehrt (1015 = 0.1.15, 1016 = 0.1.16). Zwei Artefakte mit
         // demselben Namen und verschiedenen Codes waeren in der
         // Bibliothek spaeter nicht mehr auseinanderzuhalten.
-        versionCode = 1020
-        versionName = "0.1.20"
+        versionCode = 1021
+        versionName = "0.1.21"
     }
 
     signingConfigs {
@@ -58,6 +58,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Wie am Telefon: Telefon und Uhr gleichen sich nur unter GLEICHER
+            // Kennung und Signatur ab. Ohne diese Endung sah die Testfassung
+            // der Uhr die Testfassung des Telefons nie.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(
@@ -67,6 +74,18 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // Testfassung zum Weitergeben: optimiert wie die Store-Fassung, aber
+        // mit Kennung, Name und Schluessel der Debug-Fassung, ueber die sie
+        // sich installieren laesst. Debug-Fassungen laufen auf Android ohne
+        // Optimierung und verbrauchen dadurch mehr Strom, als die App im
+        // Store verbraucht: als Testfassung fuer den Akku taugen sie nicht.
+        create("probe") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -86,6 +105,8 @@ android {
             // Amtliche Diyanet-Tabellen werden mit dem wear-Modul geteilt.
             assets.srcDir(rootProject.file("shared-assets"))
         }
+        // Name „Gebetszeiten Test“ auch fuer die optimierte Testfassung.
+        getByName("probe").res.srcDir("src/debug/res")
     }
 
     flavorDimensions += "connectivity"
@@ -108,6 +129,10 @@ android {
 tasks.withType<Test>().configureEach {
     inputs.dir(file("src/main/kotlin"))
         .withPropertyName("mainQuellsatz")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ComplicationPlanTest liest den Takt der Komplikation.
+    inputs.file(file("src/main/AndroidManifest.xml"))
+        .withPropertyName("manifest")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

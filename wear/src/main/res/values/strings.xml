@@ -3,10 +3,19 @@
     <string name="app_name">Gebetszeiten</string>
     <string name="tile_label">Nächstes Gebet</string>
     <string name="pick_city">Ort wählen</string>
+    <!-- Erste Zeile der Ortsliste: dem Telefon folgen -->
+    <string name="pick_phone">Wie am Telefon</string>
+    <string name="pick_phone_city">Wie am Telefon: %1$s</string>
 
     <!-- activity_main.xml static labels -->
     <string name="label_naechstes_gebet">Nächstes Gebet</string>
     <string name="label_danach">Danach</string>
+
+    <!-- MainActivity: der Ort folgt dem Telefon (ab Werk an). „wartet“: an,
+         aber das Telefon hat noch keinen Ort gemeldet. -->
+    <string name="phone_place_on">Ort vom Telefon: An</string>
+    <string name="phone_place_off">Ort vom Telefon: Aus</string>
+    <string name="phone_place_waiting">Ort vom Telefon: wartet</string>
 
     <!-- MainActivity: mode / vibrate / calculation-fallback toggles -->
     <string name="mode_remaining">Anzeige: Restzeit</string>

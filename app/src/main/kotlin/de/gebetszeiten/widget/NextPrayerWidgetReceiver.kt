@@ -1,6 +1,5 @@
 package de.gebetszeiten.widget
 
-import de.gebetszeiten.prayer.zone
 import android.content.Context
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
@@ -10,9 +9,11 @@ import de.gebetszeiten.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.ZoneId
 
-class NextPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
+/** Der Eintrag „klein“ der Widget-Auswahl und die gemeinsame Grundlage der
+ *  anderen Größen ([WidgetSize]). Der Name bleibt: an ihm hängen die Widgets,
+ *  die schon auf Startbildschirmen liegen. */
+open class NextPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NextPrayerWidget()
 
     /** Erstes Widget platziert: einmal neu planen, damit die Grenzen von
@@ -32,3 +33,15 @@ class NextPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
         }
     }
 }
+
+/** 4×1, siehe [WidgetSize.STRIP]. */
+class WidgetStripReceiver : NextPrayerWidgetReceiver()
+
+/** 2×2, siehe [WidgetSize.SQUARE]. */
+class WidgetSquareReceiver : NextPrayerWidgetReceiver()
+
+/** 4×2, siehe [WidgetSize.WIDE]. */
+class WidgetWideReceiver : NextPrayerWidgetReceiver()
+
+/** 4×3, siehe [WidgetSize.TALL]. */
+class WidgetBoardReceiver : NextPrayerWidgetReceiver()

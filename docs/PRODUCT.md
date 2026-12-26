@@ -20,8 +20,10 @@ Gestaltung steht in `DESIGN.md`, Datenschutz und Sicherheit in `docs/BEDROHUNGSM
    verschobene Zeit ist überall gekennzeichnet, auch auf der Uhr. Der Kompass sagt, ob er genau misst.
 3. **Keine Daten.** Kein Konto, keine Werbung, keine Analyse, keine Standort-Berechtigung. Der Ort wird
    von Hand gewählt. Eine Variante ganz ohne Internet-Berechtigung bleibt baubar (`offline`).
-4. **Akku.** Kein ständiger Dienst und kein Abfragen im Takt. Aufwachen zu den Gebetszeiten. Wer mehr
-   einschaltet (Restzeit in der Statusleiste), liest dort, was es kostet.
+4. **Akku.** Kein ständiger Dienst und kein Abfragen im Takt. Aufwachen zu den Gebetszeiten. Was nur
+   die Anzeige betrifft (Restzeit, neuer Tag im Widget), weckt das Telefon nicht. Kachel und Komplikation
+   zeichnen nur und gehen nie ins Netz. Wo die Zeiten eingebaut sind (Deutschland), fragen Telefon und Uhr
+   nur etwa einmal im Monat nach Korrekturen.
 5. **Still ab Werk.** Ton, Vibration und Aḏān gibt es nur, wenn der Nutzer sie einschaltet.
 6. **Belegt oder weggelassen.** Religiöse Aussagen nur mit hanafitischem Direktzitat und Fundstelle
    (`docs/superpowers/specs/2026-10-28-zitate-belege.md`). Ein Zitat nie aus dem Gedächtnis ergänzen.
@@ -45,6 +47,7 @@ Gestaltung steht in `DESIGN.md`, Datenschutz und Sicherheit in `docs/BEDROHUNGSM
 | Ort fehlt bei der Diyanet | Den nächsten Ort mit Zeiten anbieten (bis 60 km), der Nutzer entscheidet. Still zugeordnet wird nur bis 25 km. |
 | Ort in anderer Zeitzone als das Gerät | Es gilt die Zeitzone des Orts. |
 | Uhr und Telefon haben verschiedene Stände | Der frischere Stand am selben Ort gewinnt. |
+| Uhr und Telefon haben verschiedene Orte | Die Uhr folgt dem Telefon. Nur wer an der Uhr selbst einen Ort wählt, behält ihn dort. |
 | Moschee betet anders als die Tabelle | Eigene Verschiebung bis 60 Minuten, ab Werk aus, immer gekennzeichnet. |
 | Mehr Funktion oder weniger Aufwachen | Weniger Aufwachen. Ausnahmen schaltet der Nutzer ein und sieht den Preis. |
 | Schöner oder lesbarer | Lesbarer. Werte stehen in `DESIGN.md`. |

@@ -32,8 +32,10 @@ enthält **keine Werbung, kein Tracking, keine Analyse-Dienste, keine Konten**.
 - **Wear OS:** Die Watch-App ruft die amtlichen Zeiten für den gewählten Ort
   seit dieser Version selbst ab — über dieselben Endpunkte und mit denselben
   übertragenen Daten wie das Telefon (Diyanet-Standort-Kennung, typischerweise
-  ein Abruf pro Jahr und Ort). Sie erhält die Zeiten außerdem weiterhin vom
-  gekoppelten Handy (Play-Services-Gerätesync). Anders als am Telefon gibt es
+  ein Abruf pro Jahr und Ort). Sie erhält die Zeiten und den am Handy
+  gewählten Ort (Name, Koordinaten, Zeitzone) außerdem vom gekoppelten Handy
+  (Play-Services-Gerätesync). Ab Werk folgt sie diesem Ort; an der Uhr lässt
+  sich das abschalten. Anders als am Telefon gibt es
   auf der Uhr **keinen eigenen Schalter**, der diesen Abruf abstellt — der
   oben beschriebene Online-Abgleich-Schalter wirkt nur auf dem Telefon, und
   auch der Notausgang („Berechnung als Notausgang") ändert daran nichts: er
@@ -76,8 +78,10 @@ This app does **not collect, store, or share any personal data** and contains
 - **Wear OS:** As of this version, the watch app fetches the official times
   for the chosen place itself — via the same endpoints and with the same
   data transmitted as the phone (Diyanet location id, typically one request
-  per year and location). It also still receives times from the paired phone
-  (Play Services device sync). Unlike the phone, the watch has **no switch of
+  per year and location). It also receives the times and the place chosen on
+  the phone (name, coordinates, time zone) from the paired phone (Play
+  Services device sync). It follows that place by default; this can be turned
+  off on the watch. Unlike the phone, the watch has **no switch of
   its own** to turn this off — the online-sync switch described above only
   affects the phone, and the fallback-calculation setting doesn't change it
   either: that setting only decides what is shown when no official times are

@@ -2,6 +2,7 @@ package de.gebetszeiten.wear
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -9,7 +10,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import de.gebetszeiten.core.prayertimes.GeoLocation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.locationStore: DataStore<Preferences> by preferencesDataStore(name = "wear_location")
 
@@ -40,8 +44,9 @@ internal fun calculationFillsGapsFromPrefs(
     return legacyUseCalculated ?: false
 }
 
-/** Location chosen directly on the watch (city picker). Falls back to a
- *  default until the user picks a city. */
+/** Settings of the watch. The place follows the phone by default
+ *  ([FOLLOW_PHONE]); picking a city on the watch switches that off. Falls back
+ *  to a default until the phone reports a place or the user picks a city. */
 object WearSettings {
 
     private val LAT = doublePreferencesKey("lat")
@@ -49,6 +54,16 @@ object WearSettings {
     private val CITY = stringPreferencesKey("city")
     /** Zeitzone des Orts (`ZoneId`-Name); fehlt = Zeitzone der Uhr. */
     private val ZONE = stringPreferencesKey("zone")
+    /** Fehlt = an (siehe [SyncDecision.followsPhone]). */
+    private val FOLLOW_PHONE = booleanPreferencesKey("follow_phone_place")
+    /** Zuletzt vom Telefon gemeldeter Ort. Auch dann gemerkt, wenn die Uhr
+     *  gerade einen eigenen hat: so greift das Wiedereinschalten sofort. */
+    private val PHONE_LAT = doublePreferencesKey("phone_lat")
+    private val PHONE_LNG = doublePreferencesKey("phone_lng")
+    private val PHONE_CITY = stringPreferencesKey("phone_city")
+    private val PHONE_ZONE = stringPreferencesKey("phone_zone")
+    /** Kam der Telefon-Ort schon einmal als eigenes DataItem? */
+    private val PHONE_PLACE_DIRECT = booleanPreferencesKey("phone_place_direct")
     private val SHOW_REMAINING = booleanPreferencesKey("show_remaining")
     private val VIBRATE = booleanPreferencesKey("vibrate")
     private val CALCULATION_FILLS_GAPS = booleanPreferencesKey("calculation_fills_gaps")
@@ -72,6 +87,8 @@ object WearSettings {
         val calculationFillsGaps: Boolean,
         val showCemaat: Boolean,
         val zone: java.time.ZoneId,
+        val followPhone: Boolean,
+        val phonePlaceKnown: Boolean,
     )
 
     suspend fun snapshot(context: Context): Snapshot {
@@ -86,6 +103,8 @@ object WearSettings {
             calculationFillsGaps = resolveCalculationFillsGaps(context, prefs),
             showCemaat = prefs[SHOW_CEMAAT] ?: false,
             zone = zoneOf(prefs[ZONE]),
+            followPhone = SyncDecision.followsPhone(prefs[FOLLOW_PHONE]),
+            phonePlaceKnown = phonePlaceOf(prefs) != null,
         )
     }
 
@@ -106,15 +125,72 @@ object WearSettings {
     internal fun zoneOf(stored: String?): java.time.ZoneId =
         stored?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
 
-    /** Zeitzone nachtragen, wenn die Uhr noch am Ort [lat]/[lng] steht (kein
-     *  eigener Ort per Uhr-Liste). Für Telefone, die den Ort schon vor der
-     *  Zeitzone geschickt hatten: der Ort ändert sich dann nicht mehr, die
-     *  Zeitzone käme sonst nie an. */
-    suspend fun saveZoneIfAt(context: Context, lat: Double, lng: Double, zone: String) {
-        context.locationStore.edit {
-            if (de.gebetszeiten.core.prayertimes.officialtimes.stampMatches(it[LAT], it[LNG], lat, lng)) it[ZONE] = zone
-        }
+    private fun phonePlaceOf(prefs: Preferences): SyncDecision.PhonePlace? {
+        return SyncDecision.PhonePlace(
+            lat = prefs[PHONE_LAT] ?: return null,
+            lng = prefs[PHONE_LNG] ?: return null,
+            city = prefs[PHONE_CITY] ?: return null,
+            zone = prefs[PHONE_ZONE],
+        )
     }
+
+    private fun setActive(prefs: MutablePreferences, place: SyncDecision.PhonePlace) {
+        prefs[CITY] = place.city
+        prefs[LAT] = place.lat
+        prefs[LNG] = place.lng
+        if (place.zone != null) prefs[ZONE] = place.zone else prefs.remove(ZONE)
+    }
+
+    internal fun activePlaceOf(prefs: Preferences): SyncDecision.PhonePlace? {
+        return SyncDecision.PhonePlace(
+            lat = prefs[LAT] ?: return null,
+            lng = prefs[LNG] ?: return null,
+            city = prefs[CITY] ?: return null,
+            zone = prefs[ZONE],
+        )
+    }
+
+    suspend fun phonePlace(context: Context): SyncDecision.PhonePlace? =
+        phonePlaceOf(context.locationStore.data.first())
+
+    suspend fun followsPhone(context: Context): Boolean =
+        SyncDecision.followsPhone(context.locationStore.data.first()[FOLLOW_PHONE])
+
+    /** Den Ort des Telefons merken und, wenn die Uhr ihm folgt, uebernehmen.
+     *  Lesen, Entscheiden und Schreiben in EINER Transaktion: eine Ortswahl an
+     *  der Uhr im selben Augenblick darf nicht untergehen.
+     *  @return `true`, wenn sich der geltende Ort der Uhr geaendert hat. */
+    suspend fun applyPhonePlace(context: Context, place: SyncDecision.PhonePlace, direct: Boolean): Boolean {
+        var changed = false
+        context.locationStore.edit { changed = applyPhonePlace(it, place, direct) }
+        return changed
+    }
+
+    internal fun applyPhonePlace(prefs: MutablePreferences, place: SyncDecision.PhonePlace, direct: Boolean): Boolean {
+        if (!SyncDecision.acceptsPlace(direct, directSeen = prefs[PHONE_PLACE_DIRECT] ?: false)) return false
+        prefs[PHONE_LAT] = place.lat
+        prefs[PHONE_LNG] = place.lng
+        prefs[PHONE_CITY] = place.city
+        if (place.zone != null) prefs[PHONE_ZONE] = place.zone else prefs.remove(PHONE_ZONE)
+        if (direct) prefs[PHONE_PLACE_DIRECT] = true
+        if (!SyncDecision.followsPhone(prefs[FOLLOW_PHONE]) || activePlaceOf(prefs) == place) return false
+        setActive(prefs, place)
+        return true
+    }
+
+    /** Schalter „Ort vom Telefon“. An: der gemerkte Telefon-Ort gilt sofort.
+     *  Aus: die Uhr behaelt den Ort, den sie gerade zeigt. */
+    suspend fun saveFollowPhone(context: Context, value: Boolean) {
+        context.locationStore.edit { setFollowPhone(it, value) }
+    }
+
+    internal fun setFollowPhone(prefs: MutablePreferences, value: Boolean) {
+        prefs[FOLLOW_PHONE] = value
+        if (value) phonePlaceOf(prefs)?.let { setActive(prefs, it) }
+    }
+
+    /** Meldet jede Aenderung der Einstellungen, fuer den gerade sichtbaren Bildschirm. */
+    fun changes(context: Context): Flow<Unit> = context.locationStore.data.drop(1).map { }
 
     suspend fun city(context: Context): String =
         context.locationStore.data.first()[CITY] ?: DEFAULT_CITY
@@ -207,12 +283,14 @@ object WearSettings {
         context.locationStore.edit { it[SHOW_CEMAAT] = value }
     }
 
-    suspend fun save(context: Context, city: String, latitude: Double, longitude: Double, zone: String?) {
-        context.locationStore.edit {
-            it[CITY] = city
-            it[LAT] = latitude
-            it[LNG] = longitude
-            if (zone != null) it[ZONE] = zone else it.remove(ZONE)
-        }
+    /** Ein an der Uhr gewaehlter Ort. Er gilt, bis der Nutzer die Uhr wieder
+     *  dem Telefon folgen laesst; ein Ortswechsel am Telefon aendert ihn nicht. */
+    suspend fun saveOwnPlace(context: Context, city: WearCity) {
+        context.locationStore.edit { setOwnPlace(it, city) }
+    }
+
+    internal fun setOwnPlace(prefs: MutablePreferences, city: WearCity) {
+        prefs[FOLLOW_PHONE] = false
+        setActive(prefs, SyncDecision.PhonePlace(city.latitude, city.longitude, city.name, city.zone))
     }
 }

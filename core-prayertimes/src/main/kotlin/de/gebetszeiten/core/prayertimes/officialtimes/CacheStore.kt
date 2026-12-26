@@ -58,6 +58,9 @@ data class DueLocation(
     val coveredUntil: LocalDate?,
     val lastAttemptEpochMs: Long?,
     val lastError: String?,
+    /** Wann zuletzt Zeiten fuer diesen Ort ankamen, auch per Abgleich vom
+     *  Telefon (der keinen Versuch verbucht); null = es gibt keine. */
+    val updatedEpochMs: Long? = null,
 ) {
     /** Schon versucht, gescheitert, und immer noch GAR KEINE Zeiten — ein Ort,
      *  der nachweislich nicht geht. Er wird weiter versucht, aber erst, wenn
@@ -607,6 +610,9 @@ object CacheStore {
             coveredUntil = coveredUntil,
             lastAttemptEpochMs = log?.lastAttemptEpochMs,
             lastError = log?.lastError,
+            // Der aeltere Stand, und `null`, sobald einem Punkt Zeiten fehlen:
+            // dieselbe Vorsicht wie bei der Abdeckung.
+            updatedEpochMs = if (coveredUntil == null) null else lookups.mapNotNull { it?.header?.updatedEpochMs }.minOrNull(),
         )
     }
 

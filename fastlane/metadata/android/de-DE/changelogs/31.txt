@@ -1,0 +1,4 @@
+• Weniger Akku: Die Komplikation der Uhr zeichnet mehrere Tage auf einmal und lädt nie selbst, die Restzeit weckt das Telefon nicht mehr.
+• Widgets gestaltest du in der App: fünf Größen, Tafel mit allen Zeiten, Datum und Schriftgröße, mit Vorschau.
+• Der Sperrbildschirm springt zum nächsten Gebet weiter, auch wenn das Telefon den Wecker aufhält. Du wählst, was dort steht.
+• Die Uhr folgt dem Ort des Telefons. Er steht auf dem Sperrbildschirm und in den Erinnerungen.

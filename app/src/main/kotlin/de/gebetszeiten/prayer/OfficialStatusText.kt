@@ -55,8 +55,12 @@ private val SHORT_STAMP = DateTimeFormatter.ofPattern("dd.MM., HH:mm")
  * Deutschland ab, dort war nie eine Reserve. Nicht zu verwechseln mit
  * `status.coveredUntil` — das ist die Abdeckung des ONLINE-CACHES.
  *
- * [today] wird ausschliesslich fuer [bundledCoverageEnd] gebraucht — siehe
- * oben, warum es im Test gesetzt werden MUSS.
+ * [bundledUntil] ist derselbe Tag, aber nur, wenn die Tabelle HEUTE schon
+ * gilt (`BundledPlaces.until`): beginnt sie erst mit dem neuen Jahr, duerfte
+ * der Satz „danach gelten" eine Luecke davor nicht verschweigen.
+ *
+ * [today] wird fuer die beiden Tage der Tabelle gebraucht — siehe oben,
+ * warum es im Test gesetzt werden MUSS.
  */
 fun officialStatusText(
     status: OfficialStatus,
@@ -65,6 +69,7 @@ fun officialStatusText(
     zone: ZoneId = ZoneId.systemDefault(),
     bundledCoverageEnd: LocalDate? = null,
     today: LocalDate = LocalDate.now(zone),
+    bundledUntil: LocalDate? = null,
 ): String {
     val lines = mutableListOf<String>()
     when (source) {
@@ -87,7 +92,10 @@ fun officialStatusText(
     // Abdeckung der gebuendelten Tabelle bzw. der Berechnung gelesen werden.
     if (source is TimesSourceBadge.Official) {
         status.coveredUntil?.let { lines += "Abgedeckt bis: ${DATE.format(it)}" }
-        if (canFetch && isSourceLimit(status, today, zone)) {
+        if (canFetch && coveredByBundle(status, bundledUntil, today)) {
+            lines += "Danach gelten die eingebauten amtlichen Zeiten bis ${DATE.format(bundledUntil)}. " +
+                "Nach Korrekturen fragt die App etwa einmal im Monat."
+        } else if (canFetch && isSourceLimit(status, today, zone)) {
             lines += "Diyanet gibt zurzeit nur etwa einen Monat im Voraus heraus. Die App lädt von selbst nach."
         }
         // Die Pruefnotiz haengt an DERSELBEN Bedingung wie "Abgedeckt bis"
@@ -233,6 +241,11 @@ fun coverageWarning(
  * aus Task 8). Fuer den Gegencheck genuegt ein Kurzwort; den vollen Satz
  * (`verificationLine`) bekommt der aktive Ort, dort ist Platz dafuer.
  *
+ * [bundledUntil]: letzter Tag der eingebauten Tabelle dieses Ortes, `null`
+ * ausserhalb Deutschlands. Reicht sie weit genug, laedt die App knappe
+ * Zeiten dort nicht nach (`needsCorrectionCheck`), und ein „nur noch N Tage"
+ * waere ein Fehlalarm.
+ *
  * Reine Funktion, [today] und [zone] kommen von aussen — testbar ohne
  * Systemuhr.
  */
@@ -241,8 +254,11 @@ fun favoriteStatusLine(
     status: OfficialStatus,
     today: LocalDate,
     zone: ZoneId = ZoneId.systemDefault(),
+    bundledUntil: LocalDate? = null,
 ): String {
     val coveredUntil = status.coveredUntil
+    // Ohne Guetewort: die Pruefnotiz gehoert zu den geladenen Zeiten.
+    if (coveredByBundle(status, bundledUntil, today)) return "$name · bis ${DATE.format(bundledUntil)} eingebaut"
     val coverage = when {
         // Kein Zeitplan: dann interessiert nicht die Abdeckung, sondern was
         // der letzte Versuch ergeben hat.
@@ -277,6 +293,14 @@ fun favoriteStatusLine(
         verificationWord(status.verification)
     }
     return listOfNotNull(name, coverage, note).joinToString(" · ")
+}
+
+/** Sind die geladenen Zeiten knapp (oder fehlen), waehrend die eingebaute
+ *  Tabelle noch weit genug reicht? Schwelle wie in `chooseTarget`. */
+private fun coveredByBundle(status: OfficialStatus, bundledUntil: LocalDate?, today: LocalDate): Boolean {
+    val enough = today.plusDays(MIN_FUTURE_DAYS)
+    if (bundledUntil == null || bundledUntil.isBefore(enough)) return false
+    return status.coveredUntil == null || status.coveredUntil.isBefore(enough)
 }
 
 private const val SOURCE_LIMIT_SHORT = "mehr liefert Diyanet noch nicht"
