@@ -94,22 +94,28 @@ object WearVibration {
  * eigenen Abruf oder dem Notausgang-Toggle. Kein zusaetzlicher
  * `launchWearRefresh`-Aufruf: bei `TIMEZONE_CHANGED` aendert sich nur die
  * DARSTELLUNG, nicht der Inhalt — ein Netzabruf waere hier ohne Wirkung.
+ *
+ * Der Vibrations-Wecker selbst zeichnet NICHTS neu (seit 26.12.2026): Kachel
+ * und Komplikation wechseln zum naechsten Gebet aus ihrem Zeitplan von selbst.
  */
 class WearAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == WearVibration.ACTION_VIBRATE) {
-            WearVibration.buzz(context)
-        }
+        val prayerTime = intent.action == WearVibration.ACTION_VIBRATE
+        if (prayerTime) WearVibration.buzz(context)
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                notifyWearOfficialRefreshed(context)
-                // Nach Update oder Neustart den Telefon-Ort nachholen, solange
-                // er unbekannt ist: kam sein DataItem noch zur alten Uhr-App,
-                // meldet es sich nicht noch einmal, und wer nur Kachel oder
-                // Komplikation nutzt, oeffnet die App nie.
-                if (intent.action != WearVibration.ACTION_VIBRATE) WearSyncApplier.replayExisting(context)
+                if (prayerTime) {
+                    rescheduleSafely(context)
+                } else {
+                    notifyWearOfficialRefreshed(context)
+                    // Nach Update oder Neustart den Telefon-Ort nachholen, solange
+                    // er unbekannt ist: kam sein DataItem noch zur alten Uhr-App,
+                    // meldet es sich nicht noch einmal, und wer nur Kachel oder
+                    // Komplikation nutzt, oeffnet die App nie.
+                    WearSyncApplier.replayExisting(context)
+                }
             } finally {
                 pending.finish()
             }

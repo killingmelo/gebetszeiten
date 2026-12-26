@@ -292,6 +292,7 @@ private fun FavoritesRow(
             val today = LocalDate.now()
             val statuses = de.gebetszeiten.official.OfficialTimesCache(context)
                 .statusesFor(cities.map { it.latitude to it.longitude })
+            val bundled = de.gebetszeiten.official.BundledOfficialSource.places(context)
             // `statusesFor` haelt die Reihenfolge der Eingabe ein und liefert
             // fuer jeden Ort einen Eintrag — `zip` ist hier also kein
             // Abschneiden, sondern die Paarung.
@@ -300,6 +301,7 @@ private fun FavoritesRow(
                     name = recentPlaceLabel(c, cities),
                     status = status,
                     today = today,
+                    bundledUntil = bundled?.until(c.latitude, c.longitude, today),
                 )
             }
         }
@@ -433,6 +435,7 @@ private fun SourceStatusSection(settings: AppSettings, onRefresh: () -> Unit, re
                 canFetch,
                 bundledCoverageEnd = bundledCoverageEnd,
                 today = today,
+                bundledUntil = de.gebetszeiten.official.BundledOfficialSource.places(context)?.until(lat, lng, today),
             )
         }
         Text(

@@ -49,32 +49,13 @@ class PrayerTileService : TileService() {
     ): ListenableFuture<TileBuilders.Tile> {
         val zone = runBlocking { WearSettings.zone(applicationContext) }
         val now = ZonedDateTime.now(zone)
-        // Sofort aus dem Cache zeichnen — kein Netz, aber auch keine reine
-        // Millisekunden-Sache: `WearPrayer.upcoming` ruft `daily()` fuer
-        // ZWEI Tage auf, jedes davon bis zu zwei DataStore-Lesevorgaenge
-        // (calculationFillsGaps, amtlicher Cache) plus hier oben `location()` —
-        // macht bis zu sechs DataStore-Reads, und beim allerersten Aufruf
-        // zusaetzlich das Parsen von `locations-de.tsv` (947 Zeilen) samt
-        // einer Jahrestabelle (`WearOfficialSource`, danach im Prozess
-        // gecacht). Weit unter der ANR-Schwelle (5 s), aber kein
-        // Millisekundengeschaeft.
         // One extra entry so every shown prayer knows its successor ("danach").
         val upcoming = runBlocking {
             val location = WearSettings.location(applicationContext)
             WearPrayer.upcoming(applicationContext, location, zone, now, count = 7)
         }
-        // Amtliche Zeiten NEBENHER auffrischen (siehe KDoc an
-        // `refreshWearOfficial`, "Muss NICHT-BLOCKIEREND aufgerufen
-        // werden"), nicht Teil der Kachel-Antwort. `launchWearRefresh`
-        // startet das im datei-eigenen, langlebigen Scope von
-        // `WearRefresh.kt` — NICHT in einem Scope dieses Services: der ist
-        // ein gebundener Dienst, das System loest ihn Sekunden nach dieser
-        // Antwort wieder, ein eigener Service-Scope wuerde also genau dann
-        // abgebrochen, wenn der Abruf tatsaechlich noch liefe (Fix-Runde 3).
-        // Die Wiederholungs-Bremse darin haelt das ausser am faelligen Ort
-        // billig. Stoesst bei Erfolg jetzt IMMER Komplikation UND Kachel an
-        // (Fix-Runde 2, Important 1), nicht nur diese Kachel selbst.
-        launchWearRefresh(applicationContext)
+        // Kein Netz von hier aus: abrufen tun die App beim Oeffnen und das
+        // Telefon, siehe `PrayerComplicationService`.
 
         // Leerfall (Task 16): weder amtliche Zeiten noch der Notausgang
         // liefern etwas fuer heute ODER morgen — kurzer Satz statt Zeiten,
@@ -139,10 +120,6 @@ class PrayerTileService : TileService() {
         ResolvableFuture.create<ResourceBuilders.Resources>().apply {
             set(ResourceBuilders.Resources.Builder().setVersion(RESOURCES_VERSION).build())
         }
-
-    // Kein eigener Scope mehr (Fix-Runde 3): `launchWearRefresh` laeuft im
-    // datei-eigenen Scope von `WearRefresh.kt`, der laenger lebt als dieser
-    // Dienst — hier gibt es nichts mehr, das `onDestroy` abbrechen muesste.
 
     /** Tapping the tile opens the watch app — geteilt zwischen [layout] und
      *  [noTimesLayout], damit die Kachel-Oeffnung nicht zweimal geschrieben

@@ -139,10 +139,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 // Online-Flavor: amtlichen Cache auch ohne App-Öffnen frisch
                 // halten — und zwar fuer ALLE Favoriten plus den aktiven Ort,
                 // nicht nur fuer den aktiven. Genau EIN Abruf je Alarm, der
-                // faelligste Ort (<60 Tage Abdeckung, oder gar keine
-                // Zeiten). Bewusst NACH Notification/Widget/Alarm, damit der
+                // faelligste Ort (<60 Tage Abdeckung ohne eingebaute Tabelle,
+                // oder gar keine Zeiten). Bewusst NACH Notification/Widget/Alarm, damit der
                 // Gebets-Alarm nie auf das Netzwerk wartet.
-                PrayerProvider.refreshOfficial(context, settings)
+                // Kommen Stufen- und Gebets-Wecker zusammen an, genuegt der
+                // Abruf des ersten.
+                if (first) PrayerProvider.refreshOfficial(context, settings)
             } finally {
                 pending.finish()
             }

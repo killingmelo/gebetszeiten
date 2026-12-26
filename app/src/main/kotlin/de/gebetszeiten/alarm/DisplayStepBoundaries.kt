@@ -23,7 +23,8 @@ internal fun nextDisplayBoundary(boundaries: List<Long>, nowMs: Long): Long? =
     coreNextDisplayBoundary(boundaries, nowMs)
 
 /**
- * Wie viele Weckvorgaenge dieses Ziel noch kostet.
+ * Wie viele Auffrischungen der Anzeige dieses Ziel noch kostet (ohne das
+ * Telefon zu wecken, siehe `PrayerAlarmScheduler`).
  *
  * Es gibt sie, damit die Kostenangabe im Einstellungsblatt keine erfundene
  * Zahl ist: `settings_remaining_cost` nennt eine Spanne, und ein Test rechnet
@@ -46,7 +47,7 @@ internal fun displayStepCount(targetMs: Long, nowMs: Long): Int =
  * Nur bei ausgeschalteter Karāha-Anzeige noetig — eingeschaltet liefern die
  * Karāha-Grenzen genau diese Zeitpunkte schon (Ende Israk = Beginn Ḍuḥā,
  * Beginn Zeval) — und nur, wenn ueberhaupt ein Widget liegt; sonst kostet
- * die Grenze zwei Weckvorgaenge am Tag fuer nichts. [widgetPlaced] wird von
+ * die Grenze zwei Auffrischungen am Tag fuer nichts. [widgetPlaced] wird von
  * aussen hereingereicht (Glance), damit diese Funktion ohne `Context` testbar
  * bleibt.
  */

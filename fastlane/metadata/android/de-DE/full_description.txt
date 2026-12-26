@@ -20,7 +20,7 @@ Kein ständiger Hintergrunddienst, kein ständiges Abfragen, kein Aktualisieren 
 
 Die App bittet darum, von der Akku-Optimierung ausgenommen zu werden. Das klingt nach dem Gegenteil, hat aber einen einfachen Grund: Manche Hersteller halten Erinnerungen sonst zurück, und das Gebet wäre vorbei, bevor die Erinnerung kommt. Öfter aufwachen muss die App dadurch nicht.
 
-Optional zeigt die App die Restzeit bis zum nächsten Gebet als Symbol in der Statusleiste und als Zeile auf dem Sperrbildschirm. Das kostet mehr Weckvorgänge, und die Einstellung sagt genau, wie viele.
+Optional zeigt die App die Restzeit bis zum nächsten Gebet als Symbol in der Statusleiste und als Zeile auf dem Sperrbildschirm. Das Telefon weckt sie dafür nicht, und die Einstellung sagt, was es kostet.
 
 FUNKTIONEN
 

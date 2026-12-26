@@ -103,6 +103,21 @@ class PrayerAlarmSchedulerWiringTest {
         )
     }
 
+    @Test
+    fun `nur die Anzeige-Stufen lassen das Telefon schlafen`() {
+        val code = ohneKommentareUndTexte(text())
+        val aufrufe = Regex("""applyAlarm\(alarmManager, plan\..*""").findAll(code).map { it.value }.toList()
+        assertEquals(
+            listOf("displayStepAtMillis"),
+            aufrufe.filter { it.contains("wakesPhone = false") }.map { it.substringAfter("plan.").substringBefore(",") },
+        )
+        val leise = rumpfVon(code, "private fun setQuietAlarm(")
+        assertFalse(leise, leise.contains("WAKEUP"))
+        assertTrue(leise, leise.contains("setExactAndAllowWhileIdle(AlarmManager.RTC,"))
+        val laut = rumpfVon(code, "private fun setAlarm(")
+        assertTrue(laut, laut.contains("setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP"))
+    }
+
     // --- Werkzeug (Praezedenz: OngoingWiringTest) -----------------------------
 
     private fun text(): String {

@@ -16,6 +16,10 @@ import java.time.ZonedDateTime
  * Schedules exactly one alarm — the next prayer transition. When it fires, the
  * receiver schedules the following one. This event-driven chain means ~5–6
  * wake-ups per day with no polling and no background service.
+ *
+ * The display steps (remaining time, karāha lines, midnight) do NOT wake the
+ * phone: nobody looks at a sleeping display. Up to 26.12.2026 they did, 92
+ * times a day with the remaining time on.
  */
 object PrayerAlarmScheduler {
 
@@ -73,7 +77,7 @@ object PrayerAlarmScheduler {
 
         applyAlarm(alarmManager, plan.prayerAtMillis, pendingIntent(context, REQUEST_CODE, ACTION_PRAYER, plan.prayerAtMillis))
         applyAlarm(alarmManager, plan.preReminderAtMillis, pendingIntent(context, PRE_REQUEST_CODE, ACTION_PRE_REMINDER))
-        applyAlarm(alarmManager, plan.displayStepAtMillis, pendingIntent(context, DISPLAY_REQUEST_CODE, ACTION_DISPLAY_STEP, plan.prayerAtMillis))
+        applyAlarm(alarmManager, plan.displayStepAtMillis, pendingIntent(context, DISPLAY_REQUEST_CODE, ACTION_DISPLAY_STEP, plan.prayerAtMillis), wakesPhone = false)
     }
 
     /**
@@ -122,10 +126,19 @@ object PrayerAlarmScheduler {
      * Anwendung fuer alle drei Ketten-Wecker — keine feature-spezifische
      * Verzweigung hier, nur noch die eine, immer gleiche Umsetzung der
      * bereits getroffenen Entscheidung aus [alarmPlan].
+     *
+     * [wakesPhone] `false`: schlaeft das Telefon, wartet der Wecker, bis es
+     * aus einem anderen Grund aufwacht (Einschalten des Bildschirms genuegt),
+     * und die Anzeige springt dann direkt auf den aktuellen Stand.
      */
-    private fun applyAlarm(alarmManager: AlarmManager, triggerAtMillis: Long?, pendingIntent: PendingIntent) {
+    private fun applyAlarm(
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long?,
+        pendingIntent: PendingIntent,
+        wakesPhone: Boolean = true,
+    ) {
         if (triggerAtMillis != null) {
-            setAlarm(alarmManager, triggerAtMillis, pendingIntent)
+            if (wakesPhone) setAlarm(alarmManager, triggerAtMillis, pendingIntent) else setQuietAlarm(alarmManager, triggerAtMillis, pendingIntent)
         } else {
             alarmManager.cancel(pendingIntent)
         }
@@ -144,12 +157,12 @@ object PrayerAlarmScheduler {
      *
      * Die Dauerbenachrichtigung ist seit dem Statusleisten-Symbol AUCH im
      * EXACT-Modus dabei, und das kostet: EXACT verliert seine Eigenschaft,
-     * ganz ohne Weckvorgaenge auszukommen (der Systemzaehler zeichnete sich
+     * ganz ohne die App auszukommen (der Systemzaehler zeichnete sich
      * selbst). Es kommen die Stufengrenzen dazu — volle Stunden,
      * Zehnminuten-Marken, die letzten zehn Minuten einzeln, also je nach
-     * Intervall etwa 13 bis 24 Weckvorgaenge (nachgerechnet von
-     * [displayStepCount]; „19 bis 24" stand hier frueher und unterschlug die
-     * kurzen Intervalle). Der Preis dafuer, dass das Symbol
+     * Intervall etwa 13 bis 25 Auffrischungen (nachgerechnet von
+     * [displayStepCount]). Sie laufen nur, wenn das Telefon ohnehin wach ist.
+     * Der Preis dafuer, dass das Symbol
      * auch dort lebt statt einzufrieren; der Plan hat ihn ausdruecklich
      * akzeptiert. Das Widget bleibt bei STEPS — es hat kein Symbol.
      *
@@ -197,8 +210,8 @@ object PrayerAlarmScheduler {
             }
         }
 
-        // Ein Widget mit Datum oder Tagesplan braucht den neuen Tag: ein
-        // Weckvorgang je Nacht, nur solange so ein Widget liegt.
+        // Ein Widget mit Datum oder Tagesplan braucht den neuen Tag, nur
+        // solange so ein Widget liegt.
         if (settings.widgetMidnightAlarm) {
             boundaries += now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + BOUNDARY_SETTLE_MS
         }
@@ -256,6 +269,18 @@ object PrayerAlarmScheduler {
                 .apply { transitionAtMillis?.let { putExtra(EXTRA_TRANSITION_AT, it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+    /** Ohne `_WAKEUP`: der Wecker geht erst los, wenn das Telefon wach ist.
+     *  `AllowWhileIdle` bleibt, damit die Obergrenze fuer selten benutzte
+     *  Apps (rund zehn Wecker je Stunde) die Minutenschritte kurz vor dem
+     *  Gebet nicht anhaelt. */
+    private fun setQuietAlarm(alarmManager: AlarmManager, triggerAt: Long, pendingIntent: PendingIntent) {
+        try {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC, triggerAt, pendingIntent)
+        } catch (e: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerAt, pendingIntent)
+        }
+    }
 
     private fun setAlarm(alarmManager: AlarmManager, triggerAt: Long, pendingIntent: PendingIntent) {
         // Don't pre-check canScheduleExactAlarms(): it only reflects the

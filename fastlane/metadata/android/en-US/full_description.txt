@@ -20,7 +20,7 @@ No permanent background service, no polling, no periodic refresh. The app wakes 
 
 The app asks to be exempted from battery optimisation. That sounds like the opposite, but the reason is simple: some manufacturers otherwise hold back reminders, and the prayer would be over before the reminder arrives. It does not make the app wake more often.
 
-Optionally the app shows the time left until the next prayer as a status bar icon and as a line on the lock screen. That costs more wake-ups, and the setting says exactly how many.
+Optionally the app shows the time left until the next prayer as a status bar icon and as a line on the lock screen. It does not wake the phone for that, and the setting says what it costs.
 
 FEATURES
 

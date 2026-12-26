@@ -6,6 +6,7 @@ import de.gebetszeiten.core.prayertimes.DiyanetPrayerTimesCalculator
 import de.gebetszeiten.core.prayertimes.GeoLocation
 import de.gebetszeiten.core.prayertimes.Prayer
 import de.gebetszeiten.core.prayertimes.officialtimes.DaySource
+import de.gebetszeiten.core.prayertimes.officialtimes.ScheduleText
 import de.gebetszeiten.core.prayertimes.officialtimes.daySourceOrder
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,6 +30,18 @@ internal fun mergeUpcoming(
     ((today?.ordered() ?: emptyList()) + (tomorrow?.ordered() ?: emptyList()))
         .filter { it.first != Prayer.SUNRISE && it.second.isAfter(now) }
         .take(count)
+
+/**
+ * Dasselbe ueber mehrere aufeinanderfolgende Tage ab heute. Nach dem ersten
+ * fehlenden Tag hinter morgen ist Schluss: ueber eine Luecke hinweg stuende
+ * sonst ein Gebet von uebermorgen als das naechste da.
+ */
+internal fun mergeUpcoming(days: List<DailyPrayerTimes?>, now: ZonedDateTime, count: Int): List<Pair<Prayer, ZonedDateTime>> {
+    val first = mergeUpcoming(days.getOrNull(0), days.getOrNull(1), now, count)
+    if (days.getOrNull(1) == null) return first
+    val later = days.drop(2).takeWhile { it != null }.flatMap { mergeUpcoming(it, null, now, count) }
+    return (first + later).take(count)
+}
 
 /**
  * Shared prayer-time helpers for the watch. Prioritätskette wie am Phone,
@@ -64,7 +77,8 @@ object WearPrayer {
     ): Pair<Prayer, ZonedDateTime>? = upcoming(context, location, zone, now, count = 1).firstOrNull()
 
     /** The next [count] prayers after [now], across the day boundary, skipping
-     *  sunrise. Used to build a self-switching tile timeline for the whole day.
+     *  sunrise. Used to build the self-switching timelines of tile and
+     *  complication; [days] says how far ahead to read.
      *  Liefert eine leere Liste (statt zu werfen), wenn fuer heute UND morgen
      *  keine Zeiten vorliegen — der Leerfall, den alle drei Oberflaechen
      *  (App, Kachel, Komplikation) selbst behandeln. */
@@ -74,43 +88,39 @@ object WearPrayer {
         zone: ZoneId,
         now: ZonedDateTime,
         count: Int,
-    ): List<Pair<Prayer, ZonedDateTime>> {
-        val today = daily(context, location, now.toLocalDate(), zone)
-        val tomorrow = daily(context, location, now.toLocalDate().plusDays(1), zone)
-        return mergeUpcoming(today, tomorrow, now, count)
-    }
+        days: Int = 2,
+    ): List<Pair<Prayer, ZonedDateTime>> =
+        mergeUpcoming(daily(context, location, now.toLocalDate(), zone, days), now, count)
 
     /** Sync-Cache → amtliche Tabelle → Berechnung (nur als Notausgang), oder
      *  `null` — dieselbe [daySourceOrder] wie `PrayerProvider.daily` am
      *  Phone, statt einer eigenen, ungetesteten Kette. */
+    private suspend fun daily(context: Context, location: GeoLocation, date: LocalDate, zone: ZoneId): DailyPrayerTimes? =
+        daily(context, location, date, zone, days = 1).single()
+
+    /** [days] Tage ab [from]: Einstellungen und Cache werden dafuer EINMAL
+     *  gelesen und zerlegt, nicht je Tag. */
     private suspend fun daily(
         context: Context,
         location: GeoLocation,
-        date: LocalDate,
+        from: LocalDate,
         zone: ZoneId,
-    ): DailyPrayerTimes? =
-        // Dieselbe Verschiebung wie am Telefon (vom Telefon gesynct), an derselben einen Stelle.
-        unshifted(context, location, date, zone)?.let { WearSettings.timeOffsets(context).applyTo(it) }
-
-    private suspend fun unshifted(
-        context: Context,
-        location: GeoLocation,
-        date: LocalDate,
-        zone: ZoneId,
-    ): DailyPrayerTimes? {
-        val calculationFillsGaps = WearSettings.calculationFillsGaps(context)
-        for (source in daySourceOrder(useOnline = true, calculationFillsGaps = calculationFillsGaps)) {
-            when (source) {
-                DaySource.ONLINE_CACHE ->
-                    WearOfficialCache.get(context, date, location.latitude, location.longitude)
-                        ?.let { return it.toDaily(date, zone) }
-                DaySource.BUNDLED_TABLE ->
-                    WearOfficialSource.get(context, location.latitude, location.longitude, date)
-                        ?.let { return it.toDaily(date, zone) }
-                DaySource.CALCULATION ->
-                    return DiyanetPrayerTimesCalculator.calculate(location, date, zone)
-            }
+        days: Int,
+    ): List<DailyPrayerTimes?> {
+        val order = daySourceOrder(useOnline = true, calculationFillsGaps = WearSettings.calculationFillsGaps(context))
+        val offsets = WearSettings.timeOffsets(context)
+        val cached = WearOfficialCache.schedule(context, location.latitude, location.longitude)
+        return (0L until days).map { plus ->
+            val date = from.plusDays(plus)
+            order.firstNotNullOfOrNull { source ->
+                when (source) {
+                    DaySource.ONLINE_CACHE -> cached?.let { ScheduleText.parseDay(it, date) }?.toDaily(date, zone)
+                    DaySource.BUNDLED_TABLE ->
+                        WearOfficialSource.get(context, location.latitude, location.longitude, date)?.toDaily(date, zone)
+                    DaySource.CALCULATION -> DiyanetPrayerTimesCalculator.calculate(location, date, zone)
+                }
+                // Dieselbe Verschiebung wie am Telefon (vom Telefon gesynct), an derselben einen Stelle.
+            }?.let { offsets.applyTo(it) }
         }
-        return null
     }
 }

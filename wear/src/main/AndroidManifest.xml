@@ -78,13 +78,12 @@
             <meta-data
                 android:name="android.support.wearable.complications.SUPPORTED_TYPES"
                 android:value="SHORT_TEXT" />
-            <!-- 0 = no periodic polling: the service sets validity ranges + a
-                 timeline, so the system already re-requests at each prayer
-                 transition. The old 30-min period was ~48 redundant watch
-                 wake-ups/day at zero functional benefit. -->
+            <!-- Once a day: each answer holds a timeline over several days and
+                 the watch face switches by itself, so this only renews it.
+                 The old 30-min period was ~48 redundant wake-ups/day. -->
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="0" />
+                android:value="86400" />
         </service>
 
         <!-- Phone-Sync: amtlicher Zeiten-Cache kommt als DataItem vom Handy.

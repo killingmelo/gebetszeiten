@@ -26,6 +26,11 @@ import java.time.LocalDate
  * Oeffentlich (nicht `internal`), weil sowohl `app` (`PrayerProvider`) als
  * auch `wear` (`refreshWearOfficial`) sie ueber die Modulgrenze hinweg
  * aufrufen — beide liegen in einem ANDEREN Gradle-Modul als dieses hier.
+ *
+ * [bundled] nennt die Orte, die eine eingebaute amtliche Tabelle haben (nur
+ * Deutschland), und deren Zeitraum. Dort ist nichts zu holen, was die App
+ * nicht schon hat: solange die Tabelle weit genug reicht, genuegt
+ * [needsCorrectionCheck]. Vorgabe: kein Ort, also wie frueher.
  */
 fun chooseTarget(
     due: List<DueLocation>,
@@ -33,9 +38,62 @@ fun chooseTarget(
     force: Boolean,
     today: LocalDate,
     nowEpochMs: Long,
+    bundled: BundledPlaces? = null,
 ): Pair<Double, Double>? {
     if (force) return activeCoords
-    return due.firstOrNull { it.isDue(today, nowEpochMs) }?.let { it.latitude to it.longitude }
+    return due.firstOrNull { place ->
+        val coverage = bundled?.coverage?.takeIf { bundled.isBundled(place.latitude, place.longitude) }
+        if (coverage != null && place.isCoveredBy(coverage, today)) {
+            needsCorrectionCheck(place.updatedEpochMs, place.lastAttemptEpochMs, place.lastError != null, nowEpochMs)
+        } else {
+            place.isDue(today, nowEpochMs)
+        }
+    }?.let { it.latitude to it.longitude }
+}
+
+/** Die eingebauten Tabellen fuer [chooseTarget]: ihr Zeitraum und die Frage,
+ *  ob ein Ort (≤ 25 km) dazugehoert. */
+class BundledPlaces(val coverage: BundledCoverage, val isBundled: (lat: Double, lng: Double) -> Boolean) {
+
+    /** Letzter eingebauter Tag fuer diesen Ort, oder null, wenn es keine
+     *  Tabelle gibt oder sie [today] noch nicht enthaelt. */
+    fun until(lat: Double, lng: Double, today: LocalDate): LocalDate? =
+        coverage.last.takeIf { !coverage.first.isAfter(today) && isBundled(lat, lng) }
+}
+
+/** Reicht die eingebaute Tabelle allein oder als nahtlose Fortsetzung der
+ *  geladenen Zeiten bis [MIN_FUTURE_DAYS] Tage ab [today]? Der zweite Fall
+ *  tritt ein, wenn die Tabelle erst mit dem neuen Jahr beginnt. */
+private fun DueLocation.isCoveredBy(coverage: BundledCoverage, today: LocalDate): Boolean {
+    if (coverage.last.isBefore(today.plusDays(MIN_FUTURE_DAYS))) return false
+    if (!coverage.first.isAfter(today)) return true
+    return coveredUntil != null && !coveredUntil.isBefore(coverage.first.minusDays(1))
+}
+
+/** So oft fragt die App nach Korrekturen, wo sie die Zeiten schon eingebaut hat. */
+const val CORRECTION_CHECK_DAYS: Long = 30
+
+private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+/**
+ * Bremse fuer Orte mit eingebauter Tabelle: einmal abrufen, wenn es noch nie
+ * gelang, danach alle [CORRECTION_CHECK_DAYS] Tage; nach einem Fehlschlag
+ * erst am naechsten Tag wieder. Vorher holte die Uhr dort zweimal am Tag rund
+ * 400 KB, sobald die Diyanet-Seite nur das laufende Jahr lieferte, und ohne
+ * Netz bei jedem Gebet.
+ *
+ * Ein Zeitstempel in der Zukunft (verstellte Uhr) bremst nicht.
+ */
+fun needsCorrectionCheck(
+    updatedEpochMs: Long?,
+    lastAttemptEpochMs: Long?,
+    lastAttemptFailed: Boolean,
+    nowEpochMs: Long,
+): Boolean {
+    fun within(stamp: Long?, ms: Long) = stamp != null && nowEpochMs - stamp in 0 until ms
+    if (within(updatedEpochMs, CORRECTION_CHECK_DAYS * DAY_MS)) return false
+    val pause = if (lastAttemptFailed) DAY_MS else CORRECTION_CHECK_DAYS * DAY_MS
+    return !within(lastAttemptEpochMs, pause)
 }
 
 /** Passt [needsRefresh] auf einen Kandidaten an. Alles kommt aus SEINEN

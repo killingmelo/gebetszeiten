@@ -72,19 +72,12 @@ object WearOfficialCache {
     private val LEGACY_STAMP_LAT = doublePreferencesKey("stamp_lat")
     private val LEGACY_STAMP_LNG = doublePreferencesKey("stamp_lng")
 
-    /** Zeiten nur, wenn es fuer (lat,lng) einen Eintrag gibt — der Abgleich
-     *  laeuft ueber [CacheStore.select] (`stampMatches`, ~1 km Toleranz), wie
-     *  ueberall sonst in diesem Cache. Gleiches Verhalten wie vor dem Umbau
-     *  auf mehrere Orte: Zeiten nur, wenn der gespeicherte Ort zum gefragten
-     *  passt. Heisser Pfad (jeder Tile-/Complication-Tick ueber
-     *  `WearPrayer.daily`): [ScheduleText.parseDay] liest nur den gefragten
-     *  Tag statt den ganzen Jahresplan, wie im Phone-Pendant
-     *  `OfficialTimesCache.get`. */
-    suspend fun get(context: Context, date: LocalDate, lat: Double, lng: Double): SixTimes? {
-        val entries = CacheStore.split(cacheText(context))
-        val entry = CacheStore.select(entries, lat, lng) ?: return null
-        return ScheduleText.parseDay(entry.body, date)
-    }
+    /** Der Zeitplan fuer (lat,lng) als Text, oder null ohne Eintrag — der
+     *  Abgleich laeuft ueber [CacheStore.select] (`stampMatches`, ~1 km
+     *  Toleranz). Bewusst ungeparst: Kachel und Komplikation brauchen wenige
+     *  Tage, und [ScheduleText.parseDay] liest nur die, nicht das ganze Jahr. */
+    suspend fun schedule(context: Context, lat: Double, lng: Double): String? =
+        CacheStore.select(CacheStore.split(cacheText(context)), lat, lng)?.body
 
     /** Meldet jede Aenderung am Cache, fuer den gerade sichtbaren Bildschirm. */
     fun changes(context: Context): Flow<Unit> = context.officialSyncStore.data.drop(1).map { }

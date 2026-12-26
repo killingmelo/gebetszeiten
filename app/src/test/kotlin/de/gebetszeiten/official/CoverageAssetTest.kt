@@ -1,5 +1,6 @@
 package de.gebetszeiten.official
 
+import de.gebetszeiten.core.prayertimes.officialtimes.parseBundledCoverage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,10 +18,12 @@ import java.time.LocalDate
  */
 class CoverageAssetTest {
 
+    private fun ende(lines: Sequence<String>): LocalDate? = parseBundledCoverage(lines)?.last
+
     @Test fun `liest den letzten abgedeckten Tag, nicht den ersten`() {
         assertEquals(
             LocalDate.of(2026, 12, 31),
-            parseCoverageEnd(sequenceOf("2026-01-01\t2026-12-31")),
+            ende(sequenceOf("2026-01-01\t2026-12-31")),
         )
     }
 
@@ -35,13 +38,13 @@ class CoverageAssetTest {
         // diesen Test gruen und die App die Datei nicht finden.
         val real = File("../shared-assets/${BundledOfficialSource.COVERAGE_ASSET}")
         assertTrue("$real fehlt", real.isFile)
-        val ende = real.useLines { parseCoverageEnd(it) }
+        val ende = real.useLines { ende(it) }
         assertEquals(LocalDate.parse(real.readLines().first().trim().split('\t')[1]), ende)
     }
 
     @Test fun `leere Datei ergibt null`() {
-        assertNull(parseCoverageEnd(emptySequence()))
-        assertNull(parseCoverageEnd(sequenceOf("", "   ")))
+        assertNull(ende(emptySequence()))
+        assertNull(ende(sequenceOf("", "   ")))
     }
 
     @Test fun `eine fuehrende Leerzeile wird uebersprungen, nicht gelesen`() {
@@ -52,16 +55,16 @@ class CoverageAssetTest {
         // verschwinden lassen.
         assertEquals(
             LocalDate.of(2026, 12, 31),
-            parseCoverageEnd(sequenceOf("", "2026-01-01\t2026-12-31")),
+            ende(sequenceOf("", "2026-01-01\t2026-12-31")),
         )
     }
 
     @Test fun `fehlende zweite Spalte ergibt null`() {
-        assertNull(parseCoverageEnd(sequenceOf("2026-01-01")))
+        assertNull(ende(sequenceOf("2026-01-01")))
     }
 
     @Test fun `unparsbares Datum ergibt null`() {
-        assertNull(parseCoverageEnd(sequenceOf("2026-01-01\tirgendwas")))
-        assertNull(parseCoverageEnd(sequenceOf("2026-01-01\t2026-13-40")))
+        assertNull(ende(sequenceOf("2026-01-01\tirgendwas")))
+        assertNull(ende(sequenceOf("2026-01-01\t2026-13-40")))
     }
 }

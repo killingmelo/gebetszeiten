@@ -146,6 +146,7 @@ object PrayerProvider {
             force = force,
             today = today,
             nowEpochMs = now,
+            bundled = BundledOfficialSource.places(context),
         )
 
         var fetchedActive: Map<LocalDate, SixTimes>? = null

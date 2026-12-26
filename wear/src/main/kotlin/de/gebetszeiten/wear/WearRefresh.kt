@@ -27,12 +27,8 @@ private val refreshExceptionHandler = CoroutineExceptionHandler { _, e ->
 
 /**
  * Eigener, langlebiger Scope fuer den Netzabruf — unabhaengig vom Scope des
- * jeweiligen Aufrufers. `MainActivity` haelt selbst einen langlebigen
- * `MainScope`, aber `PrayerTileService`/`PrayerComplicationService` sind
- * GEBUNDENE Dienste: das System loest sie Sekunden nach der Antwort wieder,
- * ihr eigener Scope waere fuer einen bis zu 25 s laufenden Netzabruf zu
- * kurzlebig (Fix-Runde 3, Important: ohne diesen datei-eigenen Scope stirbt
- * die Neuzeichnung mit dem Service, bevor `await()` je zurueckkehrt — siehe
+ * jeweiligen Aufrufers: eine Activity oder ein Dienst kann enden, waehrend
+ * ein Abruf noch bis zu 25 s laeuft, und risse das Neuzeichnen mit (siehe
  * [launchWearRefresh]). `SupervisorJob`, damit ein Fehlschlag EINES Abrufs
  * nicht den Scope fuer alle folgenden Aufrufe mit umbringt;
  * [refreshExceptionHandler] als zusaetzliche Rettungsleine fuer den Fall,
@@ -42,14 +38,11 @@ private val refreshScope =
     CoroutineScope(SupervisorJob() + Dispatchers.IO + refreshExceptionHandler)
 
 /**
- * Buendelt gleichzeitige Aufrufe von [refreshWearOfficial] — die Uhr hat
- * DREI unabhaengige Ausloeser (Activity, Kachel, Komplikation), anders als
- * das Telefon mit seinem einzelnen Alarm-Receiver. Treffen zwei davon
- * gleichzeitig ein (z. B. Handgelenk-Heben zeigt Kachel UND Komplikation
- * neu, genau beim faelligen Gebetsuebergang), bekommt der zweite Aufrufer
- * dasselbe Ergebnis, statt einen eigenen Lauf zu starten — aus potenziell
- * drei gleichzeitigen Ablaeufen (neun HTTP-Anfragen ueber die
- * Bluetooth-Strecke der Uhr) wird hoechstens einer (drei Anfragen).
+ * Buendelt gleichzeitige Aufrufe von [refreshWearOfficial]: die App ruft beim
+ * Oeffnen zweimal (Abruf und eigener Bildschirm), dazu kommen Ortswechsel vom
+ * Telefon. Der zweite Aufrufer bekommt dasselbe Ergebnis, statt einen eigenen
+ * Lauf ueber die Bluetooth-Strecke zu starten. Kachel und Komplikation rufen
+ * seit dem 26.12.2026 nicht mehr ab, sie zeichnen nur.
  *
  * Reine Buendelungs-Mechanik in [SingleFlight] (herausgezogen und dort
  * eigenstaendig getestet, Fix-Runde 3) — hier nur die Verdrahtung mit
@@ -74,8 +67,8 @@ private val refreshSingleFlight = SingleFlight<Boolean>(refreshScope)
  * Uhr fuehrt keine eigene Favoritenliste.
  *
  * Dieselbe Wiederholungs-Bremse wie am Telefon ([needsRefresh] ueber
- * [chooseTarget]) verhindert, dass Kachel und Komplikation bei jedem
- * Zeichnen erneut abrufen.
+ * [chooseTarget]) verhindert, dass jedes Oeffnen der App erneut abruft. Wo
+ * die Zeiten eingebaut sind, fragt sie nur etwa einmal im Monat.
  *
  * **Wirft nie.** Jeder Fehlerpfad in [doRefresh] endet in `false` — auch
  * eine `IOException` aus dem DataStore oder aus dem Einlesen der
@@ -87,12 +80,8 @@ private val refreshSingleFlight = SingleFlight<Boolean>(refreshScope)
  * weiterlaufen duerfen.
  *
  * **Muss NICHT-BLOCKIEREND aufgerufen werden.** `withTimeout(25_000)` unten
- * kann einen echten Netzabruf bis zu 25 s laufen lassen. `PrayerTileService`
- * und `PrayerComplicationService` werden vom System auf dem HAUPT-THREAD
- * aufgerufen (ANR-Schwelle 5 s) — sie rufen diese Funktion deshalb NIE
- * direkt auf, sondern ueber [launchWearRefresh] (fire-and-forget im
- * datei-eigenen [refreshScope], siehe dort — NICHT im eigenen Service-Scope,
- * der stirbt, bevor `await()` zurueckkehrt). `MainActivity` geht BEIDE Wege
+ * kann einen echten Netzabruf bis zu 25 s laufen lassen. `MainActivity` geht
+ * BEIDE Wege
  * (Fix-Runde 4, Important 1): [launchWearRefresh] traegt den Abruf samt
  * Anstoessen an Kachel, Komplikation und Vibrationskette im langlebigen
  * Scope, und daneben haengt sich `onStart` per `scope.launch {
@@ -135,26 +124,13 @@ suspend fun refreshWearOfficial(context: Context, force: Boolean = false): Boole
 /**
  * Startet [refreshWearOfficial] fire-and-forget im datei-eigenen,
  * langlebigen [refreshScope] und ruft bei Erfolg [notifyWearOfficialRefreshed]
- * auf — fuer `PrayerTileService`/`PrayerComplicationService`, die selbst
- * KEINEN fuer einen Netzabruf hinreichend langlebigen Scope halten
- * (Begruendung an [refreshScope]), UND fuer `MainActivity.onStart` (seit
+ * auf — fuer `MainActivity.onStart` und den Ortswechsel vom Telefon (seit
  * Fix-Runde 3, Important 1 — siehe dort: ein `scope.launch` im
  * Activity-gebundenen `MainScope` wird abgebrochen, sobald `onDestroy`
  * laeuft, und riss die Fortsetzung mit sich, obwohl der Abruf selbst dank
  * [SingleFlight] im [refreshScope] ueberlebte und die Zeiten schon ablegte).
  *
- * Nicht `context.lifecycleScope` oder ein per-Service-Feld: genau DAS war
- * der Fix-Runde-3-Befund (Aufgabe 6) — ein `scope.launch {...}` im
- * Service-eigenen Scope wird abgebrochen, sobald das System den Dienst kurz
- * nach der Antwort wieder loest, und das Neuzeichnen feuert dann nur noch,
- * wenn der Abruf zufaellig schneller war als der Dienst lebte — also fast
- * nie im Zielfall (langsames Netz), fast immer nur dann, wenn die Bremse
- * ohnehin `false` geliefert haette.
- *
- * Ruft bei Erfolg NICHT mehr einen aufruferspezifischen `onUpdated`-Lambda
- * auf (Fix-Runde 2, Important 1 — vorher stiess `PrayerTileService` nur die
- * Kachel an und `PrayerComplicationService` nur die Komplikation).
- * [notifyWearOfficialRefreshed] stoesst jetzt IMMER beide Oberflaechen an,
+ * [notifyWearOfficialRefreshed] stoesst IMMER beide Oberflaechen an,
  * unabhaengig davon, wer den Abruf ausgeloest hat.
  */
 fun launchWearRefresh(context: Context) {
@@ -197,8 +173,8 @@ fun launchFollowPhone(context: Context) {
  *
  * Vier Aufrufer, alle gleichrangig behandelt statt die Heilung von Hand
  * nachzubauen:
- * - [launchWearRefresh] (ein erfolgreicher eigener Abruf — Kachel,
- *   Komplikation, seit Fix-Runde 3 auch `MainActivity.onStart`; dort seit
+ * - [launchWearRefresh] (ein erfolgreicher eigener Abruf, etwa aus
+ *   `MainActivity.onStart`; dort seit
  *   Fix-Runde 4 zusaetzlich ein eigener, an denselben Lauf gehaengter
  *   Aufruf von [refreshWearOfficial], nur fuer das Neuzeichnen des
  *   Bildschirms),
@@ -231,19 +207,24 @@ fun launchFollowPhone(context: Context) {
  * der werfen kann, wenn das Ziel gerade nicht erreichbar ist.
  */
 suspend fun notifyWearOfficialRefreshed(context: Context) {
-    try {
-        WearVibration.reschedule(context)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        android.util.Log.w("WearRefresh", "Vibrationskette konnte nicht neu bewertet werden", e)
-    }
+    rescheduleSafely(context)
     try {
         notifyWearSurfaces(context)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         android.util.Log.w("WearRefresh", "Neuzeichnen (Komplikation/Kachel) fehlgeschlagen", e)
+    }
+}
+
+/** Nur die Vibrationskette, ohne Neuzeichnen: der Weg des Weckers selbst. */
+internal suspend fun rescheduleSafely(context: Context) {
+    try {
+        WearVibration.reschedule(context)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("WearRefresh", "Vibrationskette konnte nicht neu bewertet werden", e)
     }
 }
 
@@ -264,16 +245,8 @@ suspend fun notifyWearOfficialRefreshed(context: Context) {
  * Erreicht die vierte Oberflaeche NICHT: den App-Bildschirm. Siehe
  * [notifyWearOfficialRefreshed].
  *
- * Kachel und Komplikation stossen sich damit potenziell GEGENSEITIG an:
- * `onTileRequest` ruft am Ende [launchWearRefresh], dessen Erfolg wiederum
- * diese Funktion aufruft und damit auch die Komplikation neu anfordert —
- * und umgekehrt. Das schwingt nicht, weil beide Anfragen letztlich wieder
- * bei [refreshWearOfficial] landen, und dessen Wiederholungs-Bremse
- * (`chooseTarget`/`needsRefresh`) nach einem bereits erfolgreichen Abruf
- * `false` liefert — der zweite, gegenseitig ausgeloeste Anlauf bricht dort
- * fruehzeitig ab, OHNE diese Funktion je ein zweites Mal zu erreichen. Die
- * Schleifensicherheit haengt damit ALLEIN an dieser Bremse; sie selbst
- * bremst hier nichts.
+ * Beide zeichnen danach nur und rufen selbst nichts ab, ein Anstoss kann also
+ * keinen weiteren ausloesen.
  */
 fun notifyWearSurfaces(context: Context) {
     androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
@@ -308,6 +281,7 @@ private suspend fun doRefresh(context: Context, force: Boolean): Boolean {
             force = force,
             today = today,
             nowEpochMs = now,
+            bundled = WearOfficialSource.places(context),
         ) ?: return false
         versuchsOrt = target
         val (targetLat, targetLng) = target

@@ -1,9 +1,12 @@
 package de.gebetszeiten.official
 
 import android.content.Context
+import de.gebetszeiten.core.prayertimes.officialtimes.BundledCoverage
+import de.gebetszeiten.core.prayertimes.officialtimes.BundledPlaces
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocation
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocations
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
+import de.gebetszeiten.core.prayertimes.officialtimes.parseBundledCoverage
 import de.gebetszeiten.core.prayertimes.officialtimes.parseOfficialLocations
 import de.gebetszeiten.core.prayertimes.officialtimes.parseOfficialTimes
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +14,6 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 /**
  * Amtliche Diyanet-Zeiten aus gebündelten Offline-Tabellen (assets/official/).
@@ -37,7 +39,7 @@ object BundledOfficialSource {
      *  gueltiges Ergebnis — ohne dieses Flag wuerde eine fehlende Datei bei
      *  jedem Aufruf erneut geoeffnet. */
     @Volatile private var coverageRead = false
-    @Volatile private var cachedCoverageEnd: LocalDate? = null
+    @Volatile private var cachedCoverage: BundledCoverage? = null
 
     /** Vorab laden (beim Öffnen der Einstellungen), damit die erste
      *  Badge-Berechnung nicht an der TSV-Parse-Latenz hängt — analog
@@ -64,22 +66,32 @@ object BundledOfficialSource {
      * `null`, wenn die Datei fehlt oder unlesbar ist — eine fehlende Warnung
      * ist besser als eine App, die nicht startet.
      */
-    suspend fun coverageEnd(context: Context): LocalDate? {
-        if (coverageRead) return cachedCoverageEnd
+    suspend fun coverageEnd(context: Context): LocalDate? = coverage(context)?.last
+
+    /** Wie [coverageEnd], aber mit dem ersten Tag. */
+    private suspend fun coverage(context: Context): BundledCoverage? {
+        if (coverageRead) return cachedCoverage
         return withContext(Dispatchers.IO) {
             if (coverageRead) {
-                cachedCoverageEnd
+                cachedCoverage
             } else {
-                loadCoverageEnd(context).also { cachedCoverageEnd = it; coverageRead = true }
+                loadCoverage(context).also { cachedCoverage = it; coverageRead = true }
             }
         }
     }
 
-    private fun loadCoverageEnd(context: Context): LocalDate? = try {
+    private fun loadCoverage(context: Context): BundledCoverage? = try {
         context.assets.open(COVERAGE_ASSET).bufferedReader(Charsets.UTF_8)
-            .useLines { parseCoverageEnd(it) }
+            .useLines { parseBundledCoverage(it) }
     } catch (e: IOException) {
         null
+    }
+
+    /** Fuer `chooseTarget`: wo die App amtliche Zeiten schon eingebaut hat. */
+    suspend fun places(context: Context): BundledPlaces? {
+        val coverage = coverage(context) ?: return null
+        val all = allLocations(context)
+        return BundledPlaces(coverage) { lat, lng -> OfficialLocations.nearest(all, lat, lng) != null }
     }
 
     /** Nächstgelegener gebündelter Diyanet-Standort ≤ 25 km, oder null.
@@ -129,30 +141,5 @@ object BundledOfficialSource {
         context.assets.open(path).bufferedReader(Charsets.UTF_8).useLines { parseOfficialTimes(it) }
     } catch (e: FileNotFoundException) {
         emptyMap()
-    }
-}
-
-/**
- * Zerlegt `coverage.tsv`: eine Zeile, zwei Spalten (erster TAB letzter
- * abgedeckter Tag). Geliefert wird der LETZTE — nur der sagt etwas darueber,
- * wie lange die Reserve noch traegt.
- *
- * Steht ausserhalb von [BundledOfficialSource] und nimmt keinen `Context`,
- * damit das Versprechen „unlesbar ergibt null, kein Absturz" ohne Android
- * pruefbar ist (`CoverageAssetTest`) — analog zu `parseOfficialLocations`
- * und `parseOfficialTimes`, die aus demselben Grund im geteilten Modul
- * liegen. Dorthin gehoert dieser Parser nicht: die Wear-App liest keine
- * Abdeckung.
- */
-internal fun parseCoverageEnd(lines: Sequence<String>): LocalDate? {
-    val ende = lines.firstOrNull { it.isNotBlank() }
-        ?.split('\t')
-        ?.getOrNull(1)
-        ?.trim()
-        ?: return null
-    return try {
-        LocalDate.parse(ende)
-    } catch (e: DateTimeParseException) {
-        null
     }
 }

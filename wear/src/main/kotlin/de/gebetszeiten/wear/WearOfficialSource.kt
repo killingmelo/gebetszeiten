@@ -1,14 +1,17 @@
 package de.gebetszeiten.wear
 
 import android.content.Context
+import de.gebetszeiten.core.prayertimes.officialtimes.BundledPlaces
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocation
 import de.gebetszeiten.core.prayertimes.officialtimes.OfficialLocations
 import de.gebetszeiten.core.prayertimes.officialtimes.SixTimes
+import de.gebetszeiten.core.prayertimes.officialtimes.parseBundledCoverage
 import de.gebetszeiten.core.prayertimes.officialtimes.parseOfficialLocations
 import de.gebetszeiten.core.prayertimes.officialtimes.parseOfficialTimes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.time.LocalDate
 
 /**
@@ -19,6 +22,8 @@ import java.time.LocalDate
 object WearOfficialSource {
 
     private const val LOCATIONS_ASSET = "official/locations-de.tsv"
+
+    private const val COVERAGE_ASSET = "official/coverage.tsv"
 
     @Volatile private var locations: List<OfficialLocation>? = null
     @Volatile private var tables: Map<String, Map<LocalDate, SixTimes>> = emptyMap()
@@ -39,6 +44,17 @@ object WearOfficialSource {
      *  app-Modul (dort ebenfalls "auch vom Online-Fetcher genutzt"). */
     suspend fun nearestLocation(context: Context, lat: Double, lng: Double): OfficialLocation? =
         OfficialLocations.nearest(allLocations(context), lat, lng)
+
+    /** Fuer `chooseTarget`: wo die Uhr amtliche Zeiten schon eingebaut hat. */
+    suspend fun places(context: Context): BundledPlaces? = withContext(Dispatchers.IO) {
+        val coverage = try {
+            context.assets.open(COVERAGE_ASSET).bufferedReader(Charsets.UTF_8).useLines { parseBundledCoverage(it) }
+        } catch (e: IOException) {
+            null
+        } ?: return@withContext null
+        val all = allLocations(context)
+        BundledPlaces(coverage) { lat, lng -> OfficialLocations.nearest(all, lat, lng) != null }
+    }
 
     private suspend fun allLocations(context: Context): List<OfficialLocation> {
         locations?.let { return it }

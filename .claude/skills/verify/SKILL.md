@@ -39,8 +39,8 @@ bash gradlew :app:assembleOnlineDebug
 ```
 
 `online` ist die veröffentlichte Variante, `offline` hat kein Internetrecht. Beide müssen grün sein.
-Stand 26.12.2026: Tests core 215, net-diyanet-core 61, desktop 100, net-diyanet 10, app 731 online und
-723 offline, Uhr je 47; Lint 0 Fehler, 45 Warnungen (16 davon: vier API-Hinweise je neuer Widget-Größe). Weniger Tests oder mehr Warnungen erklären.
+Stand 26.12.2026: Tests core 227, net-diyanet-core 61, desktop 100, net-diyanet 10, app 734 online und
+726 offline, Uhr je 55; Lint 0 Fehler, 45 Warnungen (16 davon: vier API-Hinweise je neuer Widget-Größe). Weniger Tests oder mehr Warnungen erklären.
 Je Aufgabe 19 bis 99 Sekunden (Windows, gefüllter Gradle-Cache).
 Symbole: `python tools/app-icon/build_app_icon.py --check` (braucht Pillow), `python tools/notification-icons/build_icons.py --check`.
 
@@ -61,6 +61,10 @@ daran etwas ändert, liest für Helsinki (Kennung 12929) einen Sommer- und einen
 
 `bash gradlew :app:installOnlineDebug` installiert „Gebetszeiten Test“ neben der echten App. Sie ruft echte
 Zeiten ab, nur lesend. Den Emulator zuerst auf Europe/Berlin stellen, er startet mit UTC.
+
+Zum Weitergeben und für jede Aussage über den Akku `assembleOnlineProbe` bauen (`:app` und `:wear`): optimiert
+wie im Store, Kennung, Name und Schlüssel wie Debug, installiert sich also darüber. Debug läuft ohne
+Optimierung und verbraucht mehr.
 
 - **Zeiten, Orte:** frische Installation, Ort wählen, alle sechs Zeiten mit der Diyanet-Seite
   vergleichen. Koordinaten in der Nordsee: Hinweis, keine Zahl. Notausgang an: Kennzeichen
